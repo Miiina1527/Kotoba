@@ -132,14 +132,8 @@ void main() {
       await glossaries.matchingEntries(project.$1, 'Ella usa SNS diariamente'),
       hasLength(1),
     );
-    expect(
-      await glossaries.matchingEntries(project.$1, 'SNSbackup'),
-      isEmpty,
-    );
-    expect(
-      await glossaries.matchingEntries(project.$1, 'miSNS'),
-      isEmpty,
-    );
+    expect(await glossaries.matchingEntries(project.$1, 'SNSbackup'), isEmpty);
+    expect(await glossaries.matchingEntries(project.$1, 'miSNS'), isEmpty);
   });
 
   test('asigna personajes solo desde colecciones del proyecto', () async {

@@ -5,7 +5,13 @@
   "englishPartial": "English",
   "editorAndContext": "Editor + contexto",
   "languageSaveError": "No se pudo guardar el idioma: {error}",
-  "@languageSaveError": {"placeholders": {"error": {"type": "String"}}},
+  "@languageSaveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "newProject": "Nuevo proyecto",
   "blankProject": "Proyecto en blanco",
   "fromVisual": "Desde PDF o archivos visuales",
@@ -17,17 +23,41 @@
   "createBackup": "Crear respaldo",
   "restoreBackup": "Restaurar biblioteca vacia",
   "workspaceTitle": "Tu espacio de traduccion",
+  "portfolio": "Mi portafolio",
+  "configurePortfolio": "Configurar enlace del portafolio",
+  "portfolioUrl": "Dirección HTTPS de tu página",
+  "portfolioInvalidUrl": "Introduce una URL válida que empiece por https://.",
+  "portfolioError": "No se pudo abrir o guardar el portafolio: {error}",
+  "@portfolioError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "offlineDescription": "Todo se guarda en este dispositivo, sin cuenta ni conexion.",
   "searchProjects": "Buscar proyectos",
   "libraryError": "No se pudo leer la biblioteca: {error}",
-  "@libraryError": {"placeholders": {"error": {"type": "String"}}},
+  "@libraryError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "noProjects": "Todavia no hay proyectos.",
   "noResults": "No hay resultados.",
   "emptyLibraryHint": "También puedes importar imágenes, PDF o documentos. Kotoba reconocerá el texto y podrás corregirlo antes de crear los segmentos.",
   "rename": "Renombrar",
   "delete": "Eliminar",
   "updatedAt": "Actualizado: {date}",
-  "@updatedAt": {"placeholders": {"date": {"type": "String"}}},
+  "@updatedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "projectCreateTitle": "Nuevo proyecto",
   "projectName": "Nombre *",
   "sourceLanguage": "Idioma de origen",
@@ -39,27 +69,51 @@
   "searchLanguage": "Buscar idioma",
   "addCustomLanguage": "Añadir idioma personalizado",
   "useLanguage": "Usar «{language}»",
-  "@useLanguage": {"placeholders": {"language": {"type": "String"}}},
+  "@useLanguage": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
   "languageNameOrCode": "Nombre o código del idioma",
   "add": "Añadir",
   "documentCreateTitle": "Nuevo documento",
   "documentTitle": "Título",
   "workspaceOpenError": "Error al abrir el proyecto: {error}",
-  "@workspaceOpenError": {"placeholders": {"error": {"type": "String"}}},
+  "@workspaceOpenError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "projectNotFound": "Proyecto no encontrado",
   "backToLibrary": "Volver a la biblioteca",
   "projectTools": "Herramientas del proyecto",
   "addDocument": "Agregar documento",
   "createDocument": "Crear documento",
   "workspaceDocumentsError": "Error al cargar documentos: {error}",
-  "@workspaceDocumentsError": {"placeholders": {"error": {"type": "String"}}},
+  "@workspaceDocumentsError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "document": "Documento",
   "newDocument": "Nuevo documento",
   "documents": "Documentos",
   "page": "Página",
   "allPages": "Todas las páginas",
   "pageNumber": "Página {number}",
-  "@pageNumber": {"placeholders": {"number": {"type": "String"}}},
+  "@pageNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "editor": "Editor",
   "visualContextUtilities": "Contexto y utilidades",
   "dockPanels": "Paneles divididos",
@@ -70,7 +124,13 @@
   "notes": "Notas",
   "glossaryAndMemory": "Glosario y memoria",
   "workspaceSegmentsError": "Error al leer segmentos: {error}",
-  "@workspaceSegmentsError": {"placeholders": {"error": {"type": "String"}}},
+  "@workspaceSegmentsError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "previousSegment": "Segmento anterior (Alt+Arriba)",
   "nextSegment": "Segmento siguiente (Alt+Abajo)",
   "searchInDocument": "Buscar en el documento",
@@ -85,15 +145,33 @@
   "noSegmentsForFilters": "No hay segmentos para estos filtros.",
   "saveDraftsDone": "Borradores guardados.",
   "saveDraftsError": "No se pudieron guardar los cambios: {error}",
-  "@saveDraftsError": {"placeholders": {"error": {"type": "String"}}},
+  "@saveDraftsError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "operationReverted": "Operación «{operation}» revertida.",
-  "@operationReverted": {"placeholders": {"operation": {"type": "String"}}},
+  "@operationReverted": {
+    "placeholders": {
+      "operation": {
+        "type": "String"
+      }
+    }
+  },
   "segmentRestored": "Segmento restaurado.",
   "segmentIgnored": "Segmento ignorado.",
   "restore": "Restaurar",
   "segmentDeleted": "Segmento eliminado definitivamente.",
   "deleteSegmentError": "No se pudo eliminar: {error}",
-  "@deleteSegmentError": {"placeholders": {"error": {"type": "String"}}},
+  "@deleteSegmentError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "segmentsMergedUndo": "Segmentos fusionados. Puedes deshacerlo.",
   "importCompletedUndo": "Importación lista. Usa Deshacer si hace falta.",
   "protectedXliffWarning": "Solo se admiten XLIFF 2.0 con códigos ph, pc, mrk y pares sc/ec dentro de un segmento, o XLIFF 1.2 sin segmentación con g, x, ph, mrk, it y pares bpt/ept y bx/ex con rid. El subflujo sub se conserva sin editar dentro de ph, bpt, ept o it: puede contener texto traducible que no aparecerá en el editor. Al confirmar o exportar cambios se comprueba que el contenido de mrk protegido o no traducible coincida con el original; se permite conservar sin cambios un destino anterior distinto. No se admiten restricciones de reordenamiento. Se requiere un documento vacío y los idiomas exactos del proyecto. Otros códigos se rechazan. Las variantes de memoQ y Wordfast no están certificadas. El original se conserva para exportarlo; guarda también una copia.",
@@ -101,23 +179,68 @@
   "chooseXliff": "Elegir XLIFF 1.2 o 2.0",
   "xliffTooLarge": "El XLIFF supera 8 MB.",
   "protectedXliffImported": "Se importaron {count} segmentos XLIFF protegidos.",
-  "@protectedXliffImported": {"placeholders": {"count": {"type": "int"}}},
+  "@protectedXliffImported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "protectedXliffImportError": "No se pudo importar el XLIFF: {error}",
-  "@protectedXliffImportError": {"placeholders": {"error": {"type": "String"}}},
+  "@protectedXliffImportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "protectedXliffExportError": "No se pudo exportar el XLIFF: {error}",
-  "@protectedXliffExportError": {"placeholders": {"error": {"type": "String"}}},
+  "@protectedXliffExportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "scriptExportError": "No se pudo exportar el guion: {error}",
-  "@scriptExportError": {"placeholders": {"error": {"type": "String"}}},
+  "@scriptExportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "corrector": "Corrector",
   "spellCheckError": "Error del corrector: {error}",
-  "@spellCheckError": {"placeholders": {"error": {"type": "String"}}},
+  "@spellCheckError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "selectSegmentForProposals": "Selecciona un segmento para ver sus propuestas.",
   "selectSegmentForNotes": "Selecciona un segmento para ver sus notas.",
   "segmentNotes": "Notas · segmento #{number}",
-  "@segmentNotes": {"placeholders": {"number": {"type": "int"}}},
+  "@segmentNotes": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "bilingualEditor": "Editor bilingüe",
   "confirmedSegmentCount": "{translated} / {total} segmentos confirmados",
-  "@confirmedSegmentCount": {"placeholders": {"translated": {"type": "int"}, "total": {"type": "int"}}},
+  "@confirmedSegmentCount": {
+    "placeholders": {
+      "translated": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "saveAllDrafts": "Guardar todos los borradores (Ctrl+S)",
   "showAllSegments": "Mostrar todos los segmentos",
   "focusMode": "Modo de enfoque",
@@ -131,21 +254,45 @@
   "statusTranslated": "Traducido",
   "statusReviewed": "Revisado",
   "operationError": "Error en la operación: {error}",
-  "@operationError": {"placeholders": {"error": {"type": "String"}}},
+  "@operationError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "detectedTextReview": "Revisar texto detectado",
   "detectedSegmentsSummary": "{count} segmentos detectados. Corrige el texto, une líneas de la misma página o elimina las que no quieras importar.",
-  "@detectedSegmentsSummary": {"placeholders": {"count": {"type": "int"}}},
+  "@detectedSegmentsSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "groupSimilarLines": "Agrupar líneas similares",
   "undoGrouping": "Deshacer agrupación",
   "failedOcrPages": "No se pudo leer {count} página(s)",
-  "@failedOcrPages": {"placeholders": {"count": {"type": "int"}}},
+  "@failedOcrPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "emptyOcrReview": "No hay texto OCR para importar.",
   "mergeWithPreviousSegment": "Unir con el segmento anterior",
   "removeDetectedSegment": "Quitar segmento detectado",
   "sourceText": "Texto de origen",
   "createSegments": "Crear segmentos",
   "mergedLinesNotice": "Se agruparon {count} líneas. Revisa el resultado.",
-  "@mergedLinesNotice": {"placeholders": {"count": {"type": "int"}}},
+  "@mergedLinesNotice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "visualContext": "Contexto visual",
   "noVisualPages": "Aún no hay páginas visuales.",
   "addFiles": "Agregar archivos",
@@ -166,10 +313,22 @@
   "zoomIn": "Ampliar zoom",
   "fitViewer": "Ajustar al visor",
   "regionsCount": "{count} regiones",
-  "@regionsCount": {"placeholders": {"count": {"type": "int"}}},
+  "@regionsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "emptyRegionHint": "Activa “Dibujar región” y arrastra sobre la página.",
   "numberedRegion": "Región {number}",
-  "@numberedRegion": {"placeholders": {"number": {"type": "int"}}},
+  "@numberedRegion": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "deleteRegion": "Eliminar región",
   "linkSegments": "Vincular segmentos",
   "editContour": "Editar contorno",
@@ -180,42 +339,107 @@
   "addPoint": "Añadir punto",
   "removePoint": "Eliminar punto",
   "noPointSelected": "{count} puntos · ninguno seleccionado",
-  "@noPointSelected": {"placeholders": {"count": {"type": "int"}}},
+  "@noPointSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "selectedPoint": "Punto {selected} de {count}",
-  "@selectedPoint": {"placeholders": {"selected": {"type": "int"}, "count": {"type": "int"}}},
+  "@selectedPoint": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "saveContour": "Guardar contorno",
   "openImageError": "No se pudo abrir la imagen: {error}",
-  "@openImageError": {"placeholders": {"error": {"type": "String"}}},
+  "@openImageError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "saveContourError": "No se pudo guardar el contorno: {error}",
-  "@saveContourError": {"placeholders": {"error": {"type": "String"}}},
+  "@saveContourError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "insertTag": "Insertar tag:",
   "selectWholeTag": "Selecciona el tag completo, no una parte.",
   "deleteSegmentPermanently": "Eliminar segmento definitivamente",
   "deleteSegmentWarning": "Se eliminarán el texto original, la traducción y los datos editoriales vinculados, y se limpiará el historial de deshacer del documento. Esta acción no se puede deshacer.",
   "suggestionsLoadError": "No se pudieron cargar las sugerencias: {error}",
-  "@suggestionsLoadError": {"placeholders": {"error": {"type": "String"}}},
+  "@suggestionsLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "loadingSuggestions": "Cargando sugerencias...",
   "glossaryHeading": "GLOSARIO",
   "memoryHeading": "MEMORIA DE TRADUCCIÓN",
+  "showMoreSuggestions": "Ver todas las sugerencias",
+  "showFewerSuggestions": "Mostrar menos sugerencias",
   "insertSuggestionHint": "Selecciona una sugerencia para insertarla en el cursor.",
   "confirmationHistoryTitle": "Confirmaciones de #{number}",
-  "@confirmationHistoryTitle": {"placeholders": {"number": {"type": "int"}}},
+  "@confirmationHistoryTitle": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "noConfirmedVersions": "Aún no hay versiones confirmadas.",
   "versionNumber": "Versión {number}",
-  "@versionNumber": {"placeholders": {"number": {"type": "int"}}},
+  "@versionNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "close": "Cerrar",
   "splitSegmentTitle": "Dividir segmento #{number}",
-  "@splitSegmentTitle": {"placeholders": {"number": {"type": "int"}}},
+  "@splitSegmentTitle": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "splitSegmentHint": "Escribe una parte por línea. El segmento original y su historial se conservarán para poder deshacer esta operación.",
   "sourceTextParts": "Partes del texto original",
   "partsCount": "{count} partes",
-  "@partsCount": {"placeholders": {"count": {"type": "int"}}},
+  "@partsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "previewAndSplit": "Previsualizar y dividir",
   "confirmSplit": "Confirmar división",
   "back": "Volver",
   "split": "Dividir",
   "selectSegment": "Seleccionar segmento {number}",
-  "@selectSegment": {"placeholders": {"number": {"type": "int"}}},
+  "@selectSegment": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "translation": "Traducción",
   "writeTranslation": "Escribe una traducción...",
   "confirmTranslation": "Confirmar traducción",
@@ -224,42 +448,121 @@
   "restoreSegment": "Restaurar segmento",
   "deletePermanently": "Eliminar definitivamente",
   "saveError": "Error al guardar: {error}",
-  "@saveError": {"placeholders": {"error": {"type": "String"}}},
+  "@saveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "splitSegment": "Dividir segmento",
   "originalHeading": "ORIGINAL",
+  "moreSegmentActions": "Más acciones del segmento",
+  "draftPending": "Cambios pendientes",
+  "draftSaved": "Guardado",
+  "confirmAndNext": "Confirmar y siguiente",
   "saving": "Guardando...",
   "review": "Revisar",
   "confirm": "Confirmar",
   "alignmentTitle": "Alinear documentos",
   "alignmentInstructions": "Cada línea TXT/PDF o párrafo DOCX no vacío forma una unidad. La correspondencia inicial es por orden, no automática: revisa y marca cada par. Puedes editar, insertar espacios, unir o descartar líneas. Para dividir una línea, introduce un salto y usa Dividir.",
   "reviewedPairsCount": "Pares revisados: {reviewed} / {total}",
-  "@reviewedPairsCount": {"placeholders": {"reviewed": {"type": "int"}, "total": {"type": "int"}}},
+  "@reviewedPairsCount": {
+    "placeholders": {
+      "reviewed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "pairReviewed": "Par {number} revisado",
-  "@pairReviewed": {"placeholders": {"number": {"type": "int"}}},
+  "@pairReviewed": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "originalLanguage": "Original ({language})",
-  "@originalLanguage": {"placeholders": {"language": {"type": "String"}}},
+  "@originalLanguage": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
   "translationLanguage": "Traducción ({language})",
-  "@translationLanguage": {"placeholders": {"language": {"type": "String"}}},
+  "@translationLanguage": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
   "importReviewedPairs": "Importar pares revisados",
   "discardLine": "Descartar línea",
   "discardLineWarning": "Esta línea no se importará a la memoria. El archivo original no se modificará.",
   "discard": "Descartar",
   "incompletePair": "El par {number} está incompleto. Alinea o descarta las líneas sobrantes antes de importar.",
-  "@incompletePair": {"placeholders": {"number": {"type": "int"}}},
+  "@incompletePair": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "reviewPairFirst": "Revisa y marca el par {number} antes de importar.",
-  "@reviewPairFirst": {"placeholders": {"number": {"type": "int"}}},
+  "@reviewPairFirst": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "noPairsToImport": "No hay pares para importar.",
   "tooManyPairs": "Se pueden importar hasta 5000 pares a la vez.",
   "missingLine": "{label}: sin línea",
-  "@missingLine": {"placeholders": {"label": {"type": "String"}}},
+  "@missingLine": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "insertBlankIn": "Insertar espacio en {label}",
-  "@insertBlankIn": {"placeholders": {"label": {"type": "String"}}},
+  "@insertBlankIn": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "mergeNextIn": "Unir con siguiente en {label}",
-  "@mergeNextIn": {"placeholders": {"label": {"type": "String"}}},
+  "@mergeNextIn": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "splitLineIn": "Dividir en salto de línea en {label}",
-  "@splitLineIn": {"placeholders": {"label": {"type": "String"}}},
+  "@splitLineIn": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "removeLineIn": "Quitar línea o espacio en {label}",
-  "@removeLineIn": {"placeholders": {"label": {"type": "String"}}},
+  "@removeLineIn": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "splitNeedsText": "Escribe texto a ambos lados del salto de línea.",
   "glossaries": "Glosarios",
   "memories": "Memorias",
@@ -274,7 +577,13 @@
   "noTerms": "Aun no hay terminos.",
   "deleteTerm": "Eliminar termino",
   "shownTerms": "Se muestran 80 de {count} terminos.",
-  "@shownTerms": {"placeholders": {"count": {"type": "int"}}},
+  "@shownTerms": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "addTerm": "Agregar termino",
   "exportTsv": "Exportar TSV",
   "deleteLibrary": "Eliminar biblioteca",
@@ -284,7 +593,13 @@
   "memoryHint": "Las confirmaciones alimentan las memorias activas de este proyecto.",
   "emptyMemories": "Crea una memoria para reutilizar traducciones.",
   "savedPairs": "{count} pares guardados",
-  "@savedPairs": {"placeholders": {"count": {"type": "int"}}},
+  "@savedPairs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "memoryDeduplicationHint": "Se conservan variantes distintas; los pares exactos se deduplican.",
   "alignParallelDocuments": "Alinear documentos TXT/DOCX/PDF",
   "preferredEquivalent": "Equivalente preferido",
@@ -295,25 +610,91 @@
   "tbxWithoutAlternatives": "TBX-Basic (omite términos alternativos)",
   "exportMemory": "Exportar memoria",
   "importTermsQuestion": "Importar {count} terminos desde {file}?",
-  "@importTermsQuestion": {"placeholders": {"count": {"type": "int"}, "file": {"type": "String"}}},
+  "@importTermsQuestion": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "importPairsQuestion": "Importar {count} pares desde {file}?",
-  "@importPairsQuestion": {"placeholders": {"count": {"type": "int"}, "file": {"type": "String"}}},
+  "@importPairsQuestion": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "termsAdded": "Se agregaron {count} terminos nuevos.",
-  "@termsAdded": {"placeholders": {"count": {"type": "int"}}},
+  "@termsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pairsAdded": "Se agregaron {count} pares nuevos.",
-  "@pairsAdded": {"placeholders": {"count": {"type": "int"}}},
+  "@pairsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pairsAddedDeduplicated": "Se agregaron {count} pares nuevos; los duplicados se omitieron.",
-  "@pairsAddedDeduplicated": {"placeholders": {"count": {"type": "int"}}},
+  "@pairsAddedDeduplicated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "glossaryImportError": "No se pudo importar el glosario: {error}",
-  "@glossaryImportError": {"placeholders": {"error": {"type": "String"}}},
+  "@glossaryImportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "glossaryExportError": "No se pudo exportar el glosario: {error}",
-  "@glossaryExportError": {"placeholders": {"error": {"type": "String"}}},
+  "@glossaryExportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "memoryImportError": "No se pudo importar la memoria: {error}",
-  "@memoryImportError": {"placeholders": {"error": {"type": "String"}}},
+  "@memoryImportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "memoryExportError": "No se pudo exportar la memoria: {error}",
-  "@memoryExportError": {"placeholders": {"error": {"type": "String"}}},
+  "@memoryExportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "parallelImportError": "No se pudieron importar los documentos paralelos: {error}",
-  "@parallelImportError": {"placeholders": {"error": {"type": "String"}}},
+  "@parallelImportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "glossaryFileTypeError": "Para glosarios selecciona TBX o un archivo CSV/TSV.",
   "glossaryColumnsError": "El archivo debe tener texto original y equivalente en dos columnas.",
   "noTermsToImport": "No hay terminos para importar.",
@@ -322,17 +703,41 @@
   "parallelFileSizeError": "El archivo supera el límite de tamaño (TXT: 2 MB; DOCX/PDF: 16 MB).",
   "extractingPdfText": "Extrayendo texto PDF",
   "selectSourceDocument": "Selecciona el documento original ({language})",
-  "@selectSourceDocument": {"placeholders": {"language": {"type": "String"}}},
+  "@selectSourceDocument": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
   "selectTranslatedDocument": "Selecciona el documento traducido ({language})",
-  "@selectTranslatedDocument": {"placeholders": {"language": {"type": "String"}}},
+  "@selectTranslatedDocument": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
   "extractionLimitations": "Limitaciones de extracción",
   "reviewAlignment": "Revisar alineación",
   "confirmImport": "Confirmar importacion",
   "exactDuplicatesSkipped": "Los pares exactos duplicados se omitiran.",
   "duplicatesInFile": "Duplicados en el archivo: {count}.",
-  "@duplicatesInFile": {"placeholders": {"count": {"type": "int"}}},
+  "@duplicatesInFile": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "conflictsInFile": "Conflictos (mismo origen con destinos distintos): {count}; se conservarán ambos destinos.",
-  "@conflictsInFile": {"placeholders": {"count": {"type": "int"}}},
+  "@conflictsInFile": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "addSourceSegments": "Agregar segmentos originales",
   "pasteSegmentsHint": "Pega texto: cada linea no vacia se convertira en un segmento.",
   "exampleLines": "Primera linea\nSegunda linea\nTercera linea",
@@ -341,7 +746,13 @@
   "optionalReviewer": "Revisor (opcional)",
   "optionalReviewNote": "Nota (opcional)",
   "visibleSegments": "{count} segmentos visibles",
-  "@visibleSegments": {"placeholders": {"count": {"type": "int"}}},
+  "@visibleSegments": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "format": "Formato",
   "currentTranslation": "Traduccion actual",
   "segmentStatus": "Estado del segmento",
@@ -355,10 +766,22 @@
   "importFileTooLarge": "El archivo no puede superar 32 MB.",
   "invalidUtf8Preview": "Algunos caracteres no son UTF-8 válido. Revisa la vista previa antes de importar.",
   "columnNumber": "Columna {number}",
-  "@columnNumber": {"placeholders": {"number": {"type": "int"}}},
+  "@columnNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "coordinatesNeedFour": "Las coordenadas OCR requieren las cuatro columnas x, y, w y h.",
   "invalidCoordinate": "Coordenada OCR no numérica: {value}",
-  "@invalidCoordinate": {"placeholders": {"value": {"type": "String"}}},
+  "@invalidCoordinate": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "sourceColumnRequired": "No se asignó una columna como Texto de origen. Desplázate horizontalmente por la tabla y asigna esa función a la columna que contiene el texto original (por ejemplo, “Japonés”). Las columnas Tomo, Capítulo, Página y Globo solo contienen metadatos.",
   "importCancelled": "La importación se canceló y no se guardaron cambios.",
   "importSegmentsMetadata": "Importar segmentos y metadatos",
@@ -367,11 +790,35 @@
   "spreadsheet": "Hoja de cálculo",
   "firstRowHeaders": "La primera fila contiene encabezados",
   "previewRows": "Vista previa: {preview} filas de {total}. Las vacías o sin texto de origen se omiten.",
-  "@previewRows": {"placeholders": {"preview": {"type": "int"}, "total": {"type": "int"}}},
+  "@previewRows": {
+    "placeholders": {
+      "preview": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "rowsRead": "{count} filas leídas (las vacías o sin texto de origen se omiten)",
-  "@rowsRead": {"placeholders": {"count": {"type": "int"}}},
+  "@rowsRead": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "processingRow": "Procesando fila {current} de {total}",
-  "@processingRow": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}},
+  "@processingRow": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "cancelImport": "Cancelar importación",
   "importing": "Importando...",
   "ignore": "Ignorar",
@@ -387,7 +834,13 @@
   "ocrWidth": "Ancho OCR",
   "ocrHeight": "Alto OCR",
   "proposalsForSegment": "Propuestas · segmento #{number}",
-  "@proposalsForSegment": {"placeholders": {"number": {"type": "int"}}},
+  "@proposalsForSegment": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "translationProposal": "Propuesta de traduccion",
   "optionalAuthor": "Autor (opcional)",
   "propose": "Proponer",
@@ -402,10 +855,22 @@
   "save": "Guardar",
   "noContextNotes": "Aun no hay notas en este contexto.",
   "noteUpdated": "Actualizada {date}",
-  "@noteUpdated": {"placeholders": {"date": {"type": "String"}}},
+  "@noteUpdated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "deleteNote": "Eliminar nota",
   "modulesLoadError": "No se pudieron leer los modulos: {error}",
-  "@modulesLoadError": {"placeholders": {"error": {"type": "String"}}},
+  "@modulesLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "modulePauseHint": "Pausa herramientas sin borrar sus datos. Puedes reactivarlas cuando quieras.",
   "moduleEnabled": "Disponible en este proyecto",
   "modulePaused": "Pausado; los datos permanecen guardados",
@@ -418,7 +883,13 @@
   "newNarrativeCollection": "Nueva coleccion narrativa",
   "deleteCollection": "Eliminar coleccion",
   "deleteCollectionWarning": "Se eliminaran {name}, sus personajes y relaciones. Las notas de proyecto no se eliminaran.",
-  "@deleteCollectionWarning": {"placeholders": {"name": {"type": "String"}}},
+  "@deleteCollectionWarning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "shareCanonHint": "Comparte el mismo canon entre proyectos del mismo par de idiomas.",
   "newCollection": "Nueva coleccion",
   "noCollections": "No hay colecciones todavia.",
@@ -431,69 +902,171 @@
   "to": "Hacia",
   "relationTypeHint": "Tipo (por ejemplo, protege a)",
   "addAliasFor": "Agregar alias a {name}",
-  "@addAliasFor": {"placeholders": {"name": {"type": "String"}}},
+  "@addAliasFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "alias": "Alias",
   "charactersCount": "{count} personajes",
-  "@charactersCount": {"placeholders": {"count": {"type": "int"}}},
+  "@charactersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "relation": "Relacion",
   "deleteCharacter": "Eliminar personaje",
   "deleteRelation": "Eliminar relacion",
   "deleteCollectionAndCharacters": "Eliminar coleccion y sus personajes",
   "pageRange": "Rango de páginas",
   "documentPageCount": "El documento tiene {count} páginas.",
-  "@documentPageCount": {"placeholders": {"count": {"type": "int"}}},
+  "@documentPageCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "invalidPage": "Introduce una página válida.",
   "invalidEndPage": "Introduce una página igual o posterior a Desde.",
   "continueAction": "Continuar",
   "visualSyncError": "No se pudo sincronizar la region visual: {error}",
-  "@visualSyncError": {"placeholders": {"error": {"type": "String"}}},
+  "@visualSyncError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "addVisualContext": "Agregar contexto visual",
   "fileReadError": "No se pudo leer {file}.",
-  "@fileReadError": {"placeholders": {"file": {"type": "String"}}},
+  "@fileReadError": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "fileAdded": "Se agrego {file}.",
-  "@fileAdded": {"placeholders": {"file": {"type": "String"}}},
+  "@fileAdded": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "fileImportError": "No se pudo importar el archivo: {error}",
-  "@fileImportError": {"placeholders": {"error": {"type": "String"}}},
+  "@fileImportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "textExtractionError": "No se pudo completar la extracción de texto: {error}",
-  "@textExtractionError": {"placeholders": {"error": {"type": "String"}}},
+  "@textExtractionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "visualPdfWarning": "Elige un rango de páginas para exportar como imágenes con traducciones vinculadas superpuestas. El resultado no conservará texto seleccionable, enlaces ni la estructura original del PDF; el tamaño físico de las páginas también puede variar. Las traducciones sin región no aparecerán. Revisa el resultado: el fondo automático puede tapar dibujos o dejar visible texto original. No uses esta función para ocultar información confidencial.",
   "preparePdf": "Preparar PDF",
   "noPagesToExport": "No hay páginas para exportar.",
   "reviewExport": "Revisa la exportación",
   "visualPdfNoTranslations": "No se encontró ninguna traducción vinculada. El PDF contendrá únicamente las páginas originales.",
   "visualPdfOverflow": "{count} región(es) contienen texto que no cabe y podría quedar recortado. Ajusta las regiones o continúa bajo tu responsabilidad.",
-  "@visualPdfOverflow": {"placeholders": {"count": {"type": "int"}}},
+  "@visualPdfOverflow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "saveAnyway": "Guardar de todos modos",
   "visualPdfExported": "PDF visual exportado.",
   "visualPdfExportError": "No se pudo exportar el PDF visual: {error}",
-  "@visualPdfExportError": {"placeholders": {"error": {"type": "String"}}},
+  "@visualPdfExportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "visualFileTooLarge": "El archivo no puede superar 128 MB.",
   "deleteVisualPage": "Eliminar pagina visual",
   "deleteVisualPageWarning": "Se eliminara {file} y sus regiones. Los segmentos no se eliminaran.",
-  "@deleteVisualPageWarning": {"placeholders": {"file": {"type": "String"}}},
+  "@deleteVisualPageWarning": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "deleteVisualPageError": "No se pudo eliminar la pagina: {error}",
-  "@deleteVisualPageError": {"placeholders": {"error": {"type": "String"}}},
+  "@deleteVisualPageError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "contourTooLong": "El contorno es demasiado largo. Traza una región más pequeña.",
   "contourNeedsPoints": "Dibuja un contorno con al menos tres puntos.",
   "magneticLassoError": "No se pudo preparar el lazo magnético: {error}",
-  "@magneticLassoError": {"placeholders": {"error": {"type": "String"}}},
+  "@magneticLassoError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "linkToRegion": "Vincular a region {number}",
-  "@linkToRegion": {"placeholders": {"number": {"type": "int"}}},
+  "@linkToRegion": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "linkRegionsHint": "Selecciona uno o varios segmentos. La region puede reutilizarse en distintos segmentos.",
   "linkedSegmentsCount": "{count} segmentos vinculados",
-  "@linkedSegmentsCount": {"placeholders": {"count": {"type": "int"}}},
+  "@linkedSegmentsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "saveLinks": "Guardar vinculos",
   "noFreeformContour": "La región no tiene un contorno de forma libre.",
   "contourUpdated": "Contorno actualizado.",
   "contourUpdateError": "No se pudo actualizar el contorno: {error}",
-  "@contourUpdateError": {"placeholders": {"error": {"type": "String"}}},
+  "@contourUpdateError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "addImageHint": "Agrega una imagen o comic CBZ.",
   "importImage": "Importar imagen",
   "viewPage": "Ver página",
   "balloonsAndSegments": "Globos y segmentos",
   "invalidImageSize": "Tamano de imagen no valido.",
   "regionsLoadError": "No se pudieron cargar las regiones: {error}",
-  "@regionsLoadError": {"placeholders": {"error": {"type": "String"}}},
+  "@regionsLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "ocrEmptyDocumentsOnly": "El OCR solo se puede ejecutar en documentos sin segmentos.",
   "ocrNoPages": "No hay páginas visuales disponibles para el OCR.",
   "pdfTextTitle": "Texto del PDF",
@@ -503,17 +1076,41 @@
   "ocrUnavailablePlatforms": "Los archivos se importaron, pero el OCR solo está disponible en Windows y Android.",
   "extractingPageText": "Extrayendo texto de las páginas",
   "ocrUnavailableForPage": "{file}: el OCR no está disponible en esta plataforma.",
-  "@ocrUnavailableForPage": {"placeholders": {"file": {"type": "String"}}},
+  "@ocrUnavailableForPage": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "ocrCheckWindowsLanguage": "Comprueba que el idioma OCR esté instalado en Windows.",
   "ocrCheckSource": "Comprueba el idioma de origen y que el texto sea legible.",
   "ocrIncomplete": "No se pudo completar el OCR",
   "noTextDetected": "No se detectó texto",
   "ocrPagesFailedDetails": "No se detectó texto y ocurrió un error en {failed} de {total} página(s). Las páginas importadas se conservan. Consulta los detalles para diagnosticar el problema.\n\n{details}",
-  "@ocrPagesFailedDetails": {"placeholders": {"failed": {"type": "int"}, "total": {"type": "int"}, "details": {"type": "String"}}},
+  "@ocrPagesFailedDetails": {
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "details": {
+        "type": "String"
+      }
+    }
+  },
   "savingSegments": "Guardando segmentos",
   "ocrDocumentHasSegments": "El documento ya tiene segmentos; no se importó el OCR.",
   "segmentsCreatedForReview": "Se crearon {count} segmentos para revisar.",
-  "@segmentsCreatedForReview": {"placeholders": {"count": {"type": "int"}}},
+  "@segmentsCreatedForReview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "characters": "Personajes",
   "modulePausedHint": "Este módulo está pausado. Actívalo desde Herramientas del proyecto.",
   "paused": "pausado",
@@ -521,29 +1118,71 @@
   "newProposal": "Nueva propuesta",
   "saveProposal": "Guardar propuesta",
   "proposalsLoadError": "No se pudieron cargar las propuestas: {error}",
-  "@proposalsLoadError": {"placeholders": {"error": {"type": "String"}}},
+  "@proposalsLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "noInlineProposals": "Todavía no hay propuestas.",
   "applyProposal": "Aplicar propuesta",
   "discardProposal": "Descartar propuesta",
   "saveNote": "Guardar nota",
   "cancelEditing": "Cancelar edición",
   "notesLoadError": "No se pudieron cargar las notas: {error}",
-  "@notesLoadError": {"placeholders": {"error": {"type": "String"}}},
+  "@notesLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "noInlineNotes": "Todavía no hay notas.",
   "charactersLoadError": "No se pudieron cargar los personajes: {error}",
-  "@charactersLoadError": {"placeholders": {"error": {"type": "String"}}},
+  "@charactersLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "linksLoadError": "No se pudieron cargar los vínculos: {error}",
-  "@linksLoadError": {"placeholders": {"error": {"type": "String"}}},
+  "@linksLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "noCharactersHint": "No hay personajes disponibles. Créelos desde Herramientas del proyecto.",
   "memoryNotSelected": "No se seleccionó una memoria; el proyecto quedó vacío.",
   "importingMemory": "Importando memoria de traducción",
   "createdButMemoryFailed": "El proyecto se creó, pero no se importó la memoria: {error}",
-  "@createdButMemoryFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@createdButMemoryFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "selectProjectVisualFiles": "Seleccionar archivos visuales del proyecto",
   "namedFileTooLarge": "{file} supera el limite de 128 MB.",
-  "@namedFileTooLarge": {"placeholders": {"file": {"type": "String"}}},
+  "@namedFileTooLarge": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "createdButFilesFailed": "El proyecto se creo, pero no se completaron todos los archivos: {error}",
-  "@createdButFilesFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@createdButFilesFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "saveKotobaBackup": "Guardar respaldo de Kotoba",
   "selectKotobaBackup": "Seleccionar respaldo de Kotoba",
   "selectedFileReadError": "No se pudo leer el archivo seleccionado.",
@@ -554,7 +1193,13 @@
   "renameProject": "Renombrar proyecto",
   "deleteProjectPermanently": "Eliminar proyecto definitivamente",
   "deleteProjectWarning": "Se eliminara \"{name}\" y todos sus documentos, segmentos e historial local. Exporta un respaldo desde la biblioteca antes de continuar. La accion no se puede deshacer.",
-  "@deleteProjectWarning": {"placeholders": {"name": {"type": "String"}}},
+  "@deleteProjectWarning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "selectedFileAccessError": "No se pudo acceder al archivo seleccionado.",
   "logoUpdated": "Logo actualizado.",
   "logoRestored": "Logo predeterminado restaurado.",
@@ -568,52 +1213,157 @@
   "parallelDocxWarning": "DOCX: solo se extraen párrafos del cuerpo y tablas; se omiten formato, encabezados, pies, notas, cuadros de texto, imágenes y otros objetos. Revisa el texto y su orden antes de importar.",
   "parallelPdfWarning": "PDF: se importan líneas de texto seleccionable en el orden de extracción, que puede diferir del orden de lectura, especialmente en columnas y tablas. El texto en imágenes no se reconoce; revisa todas las páginas y pares.",
   "parallelPdfMissingText": "Páginas sin texto seleccionable: {pages}. Pueden contener imágenes con texto que se omitirá.",
-  "@parallelPdfMissingText": {"placeholders": {"pages": {"type": "String"}}},
+  "@parallelPdfMissingText": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
   "tmxMetadataWarning": "TMX: se importan texto fuente y traducción; propiedades, contextos y estados de otros CAT no se conservan.",
   "tmxInlineWarning": "TMX: se detectaron etiquetas inline. No se conservan ni se protegen; sus códigos internos pueden aparecer como texto. No uses esta importación si necesitas recuperar el formato o las etiquetas.",
   "tbxMetadataWarning": "TBX: solo se importan primer término por idioma y notas; identificadores, contextos y demás propiedades se descartan.",
   "xliffMetadataWarning": "XLIFF: se conservan fuente y traducción; notas, estados, segmentación avanzada y etiquetas inline no se importan. Los códigos internos de las etiquetas pueden aparecer como texto. No uses esta importación si necesitas recuperar el formato o las etiquetas.",
   "mergeCount": "Fusionar {count}",
-  "@mergeCount": {"placeholders": {"count": {"type": "int"}}},
+  "@mergeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importUnevenColumns": "Hay filas con distinto número de columnas; se completarán durante la vista previa.",
   "importInvalidUtf8": "Se encontraron caracteres que no pudieron decodificarse como UTF-8.",
   "importTextAfterQuote": "Se encontró texto después de cerrar una celda entre comillas.",
   "importUnclosedQuote": "Hay una comilla sin cerrar; el resto del archivo se importará como parte de esa celda.",
   "importRowColumns": "La fila {row} tiene {columns} columnas; se completará hasta {expected}.",
-  "@importRowColumns": {"placeholders": {"row": {"type": "int"}, "columns": {"type": "int"}, "expected": {"type": "int"}}},
+  "@importRowColumns": {
+    "placeholders": {
+      "row": {
+        "type": "int"
+      },
+      "columns": {
+        "type": "int"
+      },
+      "expected": {
+        "type": "int"
+      }
+    }
+  },
   "importSourceLanguageMismatch": "El idioma fuente XLIFF ({file}) no coincide con el proyecto ({project}).",
-  "@importSourceLanguageMismatch": {"placeholders": {"file": {"type": "String"}, "project": {"type": "String"}}},
+  "@importSourceLanguageMismatch": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "project": {
+        "type": "String"
+      }
+    }
+  },
   "importTargetLanguageMismatch": "El idioma destino XLIFF ({file}) no coincide con el proyecto ({project}).",
-  "@importTargetLanguageMismatch": {"placeholders": {"file": {"type": "String"}, "project": {"type": "String"}}},
+  "@importTargetLanguageMismatch": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "project": {
+        "type": "String"
+      }
+    }
+  },
   "visualPdfPixelLimit": "El rango supera el límite de 20 millones de píxeles en total o 12 millones por página. Selecciona un rango más pequeño.",
   "visualPdfMemoryLimit": "Las páginas renderizadas superan el límite de 96 MB. Selecciona un rango más pequeño.",
   "preparingVisualPdf": "Preparando PDF visual",
   "savingVisualPdf": "Guardando PDF visual",
   "visualOpenError": "No se pudo abrir {file}.",
-  "@visualOpenError": {"placeholders": {"file": {"type": "String"}}},
+  "@visualOpenError": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "visualDimensionsChanged": "Las dimensiones de {file} cambiaron.",
-  "@visualDimensionsChanged": {"placeholders": {"file": {"type": "String"}}},
+  "@visualDimensionsChanged": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "visualEncodeError": "No se pudo codificar la página.",
   "visualAnalyzeError": "No se pudo analizar {file}.",
-  "@visualAnalyzeError": {"placeholders": {"file": {"type": "String"}}},
+  "@visualAnalyzeError": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "xliffProtectedTag": "El contenido protegido del tag {value} no se puede modificar.",
-  "@xliffProtectedTag": {"placeholders": {"value": {"type": "String"}}},
+  "@xliffProtectedTag": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "xliffInvalidMarker": "Marcador de tag inválido.",
   "xliffIdentifierTooLong": "El identificador del tag es demasiado largo.",
   "xliffUnknownTag": "Tag desconocido: {value}.",
-  "@xliffUnknownTag": {"placeholders": {"value": {"type": "String"}}},
+  "@xliffUnknownTag": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "xliffIncorrectClosing": "Cierre de tag incorrecto: {value}.",
-  "@xliffIncorrectClosing": {"placeholders": {"value": {"type": "String"}}},
+  "@xliffIncorrectClosing": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "xliffDuplicateTag": "Tag duplicado: {value}.",
-  "@xliffDuplicateTag": {"placeholders": {"value": {"type": "String"}}},
+  "@xliffDuplicateTag": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "xliffDuplicatePair": "Par de tags duplicado: {value}.",
-  "@xliffDuplicatePair": {"placeholders": {"value": {"type": "String"}}},
+  "@xliffDuplicatePair": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "xliffIncorrectPairClosing": "Cierre de par incorrecto: {value}.",
-  "@xliffIncorrectPairClosing": {"placeholders": {"value": {"type": "String"}}},
+  "@xliffIncorrectPairClosing": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "xliffUnclosedTag": "Falta cerrar un tag.",
   "xliffMissingTags": "Faltan tags del texto original.",
   "xliffSegmentError": "Segmento {number}: {message}",
-  "@xliffSegmentError": {"placeholders": {"number": {"type": "int"}, "message": {"type": "String"}}},
+  "@xliffSegmentError": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
   "xliffEncoding": "El XLIFF debe declarar codificación UTF-8.",
   "xliffVersion": "Solo se admiten XLIFF 1.2 y 2.0 con su namespace oficial.",
   "xliffFileLanguages": "Los archivos XLIFF deben tener los mismos idiomas.",
@@ -623,12 +1373,24 @@
   "xliffNonTranslatable": "El segmento está marcado como no traducible.",
   "xliffReservedMarker": "El texto contiene un marcador reservado de Kotoba.",
   "xliffUnsupportedInline": "Código inline XLIFF no compatible: {value}.",
-  "@xliffUnsupportedInline": {"placeholders": {"value": {"type": "String"}}},
+  "@xliffUnsupportedInline": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "xliffCanReorder": "La restricción canReorder aún no es compatible.",
   "xliffMarkerNeedsMtype": "El tag mrk necesita mtype.",
   "xliffMissingInlineId": "Código inline sin identificador.",
   "xliffMarkerNeedsType": "El tag mrk necesita {value}.",
-  "@xliffMarkerNeedsType": {"placeholders": {"value": {"type": "String"}}},
+  "@xliffMarkerNeedsType": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "xliffIsolatedCodes": "Los códigos aislados aún no son compatibles.",
   "xliffAnonymousMarkers": "No se admiten varios tags mrk sin identificador en un segmento.",
   "xliffInlineMustBeEmpty": "El código inline debe estar vacío.",
@@ -636,11 +1398,29 @@
   "xliffInvalidItPosition": "El tag it necesita pos=\"begin\" o pos=\"end\".",
   "xliffMissingPairReference": "Los tags emparejados requieren una referencia explícita.",
   "xliffDuplicateInlineId": "Identificador inline duplicado: {value}.",
-  "@xliffDuplicateInlineId": {"placeholders": {"value": {"type": "String"}}},
+  "@xliffDuplicateInlineId": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "xliffUnmatchedTarget": "Código de destino sin equivalente en origen: {value}.",
-  "@xliffUnmatchedTarget": {"placeholders": {"value": {"type": "String"}}},
+  "@xliffUnmatchedTarget": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "xliffDuplicateTarget": "Código de destino duplicado: {value}.",
-  "@xliffDuplicateTarget": {"placeholders": {"value": {"type": "String"}}},
+  "@xliffDuplicateTarget": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "xliffUnsupportedInlineNode": "Nodo inline XLIFF no compatible.",
   "xliffSizeLimit": "El XLIFF supera 8 MB.",
   "xliffSegmentLimit": "El XLIFF supera 5000 segmentos.",
@@ -656,9 +1436,21 @@
   "xliffSubflowWarningTitle": "Texto dentro de tags XLIFF",
   "xliffSubflowWarning": "Este archivo contiene subflujos dentro de tags. Pueden incluir texto traducible que Kotoba no muestra ni permite editar. Se conservarán sin cambios al exportar. Si necesitas traducir ese texto, cancela y usa una herramienta compatible.",
   "backupMissingVisual": "Falta un archivo visual; no se puede respaldar sin perder datos: {value}",
-  "@backupMissingVisual": {"placeholders": {"value": {"type": "String"}}},
+  "@backupMissingVisual": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "backupCorruptVisual": "Un archivo visual no coincide con su huella; respaldo cancelado: {value}",
-  "@backupCorruptVisual": {"placeholders": {"value": {"type": "String"}}},
+  "@backupCorruptVisual": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "backupSizeLimit": "El respaldo supera el límite de 512 MB.",
   "backupInvalidSize": "El respaldo debe pesar como máximo 512 MB y no estar vacío.",
   "backupInvalidPaths": "El respaldo contiene rutas inválidas.",
@@ -668,39 +1460,117 @@
   "backupUnknownTable": "El respaldo contiene una tabla desconocida.",
   "backupForbiddenFile": "El respaldo contiene un archivo no permitido.",
   "backupIntegrity": "No coincide la integridad de \"{value}\".",
-  "@backupIntegrity": {"placeholders": {"value": {"type": "String"}}},
+  "@backupIntegrity": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "backupInvalidMediaTable": "La tabla de archivos visuales es inválida.",
   "backupInvalidMediaReference": "Referencia multimedia inválida.",
   "backupDuplicateMedia": "Nombre multimedia duplicado.",
   "backupMissingMedia": "Faltan archivos visuales en el respaldo.",
   "backupInvalidMediaHash": "No coincide la huella del archivo {value}.",
-  "@backupInvalidMediaHash": {"placeholders": {"value": {"type": "String"}}},
+  "@backupInvalidMediaHash": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "backupLibraryNotEmpty": "La restauración solo se permite en una biblioteca vacía; exporta un respaldo y no se sobrescribirán datos.",
   "backupMissingTable": "Falta la tabla \"{value}\" en el respaldo.",
-  "@backupMissingTable": {"placeholders": {"value": {"type": "String"}}},
+  "@backupMissingTable": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "backupInvalidMediaName": "Nombre de archivo multimedia inválido.",
   "backupExistingFile": "El archivo ya existe; no se sobrescribió: {value}",
-  "@backupExistingFile": {"placeholders": {"value": {"type": "String"}}},
+  "@backupExistingFile": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "backupLibraryChanged": "La biblioteca dejó de estar vacía; no se modificaron sus datos.",
   "backupInvalidTable": "Datos inválidos en \"{value}\".",
-  "@backupInvalidTable": {"placeholders": {"value": {"type": "String"}}},
+  "@backupInvalidTable": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "backupInvalidRow": "Fila inválida en \"{value}\".",
-  "@backupInvalidRow": {"placeholders": {"value": {"type": "String"}}},
+  "@backupInvalidRow": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "segmentFileRows": "El archivo supera el máximo de {value} filas.",
-  "@segmentFileRows": {"placeholders": {"value": {"type": "String"}}},
+  "@segmentFileRows": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "segmentFileColumns": "El archivo supera el máximo de {value} columnas.",
-  "@segmentFileColumns": {"placeholders": {"value": {"type": "String"}}},
+  "@segmentFileColumns": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "segmentFileUnits": "El archivo supera el máximo de {value} unidades.",
-  "@segmentFileUnits": {"placeholders": {"value": {"type": "String"}}},
+  "@segmentFileUnits": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "segmentUnsupportedSpreadsheet": "Formato de hoja de cálculo no admitido: .{value}",
-  "@segmentUnsupportedSpreadsheet": {"placeholders": {"value": {"type": "String"}}},
+  "@segmentUnsupportedSpreadsheet": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "segmentNoSheets": "El libro no contiene hojas de cálculo.",
   "segmentMissingSheet": "No se encontró la hoja \"{value}\".",
-  "@segmentMissingSheet": {"placeholders": {"value": {"type": "String"}}},
+  "@segmentMissingSheet": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "segmentSheetRows": "La hoja supera el máximo de {value} filas.",
-  "@segmentSheetRows": {"placeholders": {"value": {"type": "String"}}},
+  "@segmentSheetRows": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "segmentSheetColumns": "La hoja supera el máximo de {value} columnas.",
-  "@segmentSheetColumns": {"placeholders": {"value": {"type": "String"}}},
+  "@segmentSheetColumns": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualExtractingImages": "Extrayendo imágenes",
   "visualExtractingPages": "Extrayendo páginas",
   "visualValidatingPages": "Validando páginas",
@@ -713,20 +1583,50 @@
   "visualImportNoPages": "El archivo no contiene páginas o imágenes PNG/JPG compatibles.",
   "visualPageCountLimit": "El paquete supera el máximo de 1000 páginas.",
   "visualPageSizeLimit": "La página {value} está vacía o supera el límite de 50 MB.",
-  "@visualPageSizeLimit": {"placeholders": {"value": {"type": "String"}}},
+  "@visualPageSizeLimit": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualTotalPagesLimit": "Las páginas descomprimidas superan el límite de 512 MB.",
   "visualDuplicatePages": "Todas las páginas de este archivo ya están en el proyecto.",
   "visualTexSizeLimit": "El archivo TEX supera el límite de 128 MB.",
   "visualTexNoReferences": "El archivo TEX no contiene comandos includegraphics.",
   "visualTexReferenceCount": "El archivo TEX referencia más de 1000 imágenes.",
   "visualTexUnsafeReference": "Referencia de imagen TEX no segura: {value}",
-  "@visualTexUnsafeReference": {"placeholders": {"value": {"type": "String"}}},
+  "@visualTexUnsafeReference": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualTexMissingImage": "No se encontró la imagen TEX: {value}",
-  "@visualTexMissingImage": {"placeholders": {"value": {"type": "String"}}},
+  "@visualTexMissingImage": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualTexOutsideFolder": "La imagen TEX sale de su carpeta: {value}",
-  "@visualTexOutsideFolder": {"placeholders": {"value": {"type": "String"}}},
+  "@visualTexOutsideFolder": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualTexImageSize": "La imagen TEX {value} está vacía o supera el límite de 50 MB.",
-  "@visualTexImageSize": {"placeholders": {"value": {"type": "String"}}},
+  "@visualTexImageSize": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualTexTotalSize": "Las imágenes referenciadas superan el límite de 512 MB.",
   "visualTexPackageSize": "El paquete de imágenes TEX supera el límite de 128 MB.",
   "visualRegionOutsidePage": "La región debe estar dentro de la página.",
@@ -739,25 +1639,79 @@
   "visualPdfNoPages": "El PDF no contiene páginas.",
   "visualPdfPageCount": "El PDF supera el máximo de 1000 páginas.",
   "visualPdfInvalidDimensions": "Dimensiones inválidas en la página {value}.",
-  "@visualPdfInvalidDimensions": {"placeholders": {"value": {"type": "String"}}},
+  "@visualPdfInvalidDimensions": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualPdfRenderError": "No se pudo renderizar la página {value}.",
-  "@visualPdfRenderError": {"placeholders": {"value": {"type": "String"}}},
+  "@visualPdfRenderError": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualArchiveFileCount": "El paquete contiene demasiados archivos.",
   "visualArchiveUnsafePath": "El paquete contiene una ruta no segura: {value}",
-  "@visualArchiveUnsafePath": {"placeholders": {"value": {"type": "String"}}},
+  "@visualArchiveUnsafePath": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualArchivePageSize": "La página {value} tiene un tamaño no válido.",
-  "@visualArchivePageSize": {"placeholders": {"value": {"type": "String"}}},
+  "@visualArchivePageSize": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualArchiveTotalSize": "El contenido descomprimido supera el límite de 512 MB.",
   "visualArchiveExtract": "No se pudo extraer {value}.",
-  "@visualArchiveExtract": {"placeholders": {"value": {"type": "String"}}},
+  "@visualArchiveExtract": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualInvalidImage": "{value} no es una imagen PNG/JPG válida.",
-  "@visualInvalidImage": {"placeholders": {"value": {"type": "String"}}},
+  "@visualInvalidImage": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualImagePixelLimit": "{value} supera el límite de píxeles.",
-  "@visualImagePixelLimit": {"placeholders": {"value": {"type": "String"}}},
+  "@visualImagePixelLimit": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualImageDecode": "{value} no se pudo decodificar.",
-  "@visualImageDecode": {"placeholders": {"value": {"type": "String"}}},
+  "@visualImageDecode": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "visualImageFormat": "{value} no usa el formato PNG o JPG admitido.",
-  "@visualImageFormat": {"placeholders": {"value": {"type": "String"}}},
+  "@visualImageFormat": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "parallelTextSize": "Cada archivo debe pesar como máximo 2 MB.",
   "parallelInvalidUtf8": "El archivo no parece ser texto UTF-8.",
   "parallelNoLines": "El archivo no contiene líneas.",
@@ -779,10 +1733,22 @@
   "parallelPdfSize": "El PDF supera 16 MB.",
   "parallelPdfPages": "El PDF supera 500 páginas.",
   "parallelPdfReadPage": "No se pudo leer la página {value} del PDF.",
-  "@parallelPdfReadPage": {"placeholders": {"value": {"type": "int"}}},
+  "@parallelPdfReadPage": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
   "parallelPdfTextSize": "El texto extraído del PDF supera el límite de 2 millones de caracteres.",
   "parallelPdfInvalidCharacters": "El texto de la página {value} contiene caracteres inválidos; revísalo o usa OCR antes de importar.",
-  "@parallelPdfInvalidCharacters": {"placeholders": {"value": {"type": "int"}}},
+  "@parallelPdfInvalidCharacters": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
   "parallelPdfLineLimit": "El PDF supera 5000 líneas de texto.",
   "parallelPdfNoText": "El PDF no contiene texto seleccionable. Usa OCR y revisa el resultado antes de importarlo.",
   "visualLassoPixelLimit": "El lazo admite imágenes de hasta 12 millones de píxeles.",
@@ -796,7 +1762,13 @@
   "segmentTaggedAdd": "No se pueden agregar segmentos a un XLIFF protegido.",
   "segmentCollectionCreation": "No se pudo crear la colección de personajes.",
   "segmentMissingVisualPage": "No se encontró una página visual para las coordenadas del segmento {value}.",
-  "@segmentMissingVisualPage": {"placeholders": {"value": {"type": "int"}}},
+  "@segmentMissingVisualPage": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
   "segmentImportLimit": "Importa un máximo de 25000 segmentos por operación.",
   "segmentNoSourceRows": "Agrega al menos una fila con texto original.",
   "segmentOcrCoordinates": "Las coordenadas OCR deben tener valores positivos.",
@@ -813,11 +1785,23 @@
   "segmentConfirmFirst": "Primero debes confirmar esta traducción.",
   "segmentInvalidMetadata": "Los metadatos de un segmento no son un objeto JSON.",
   "editorialUnknownModule": "Módulo desconocido: {value}",
-  "@editorialUnknownModule": {"placeholders": {"value": {"type": "String"}}},
+  "@editorialUnknownModule": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "editorialEmptyNote": "La nota no puede estar vacía.",
   "editorialNoteContext": "La nota ya no existe en este contexto.",
   "editorialUnknownNoteType": "Tipo de nota desconocido: {value}",
-  "@editorialUnknownNoteType": {"placeholders": {"value": {"type": "String"}}},
+  "@editorialUnknownNoteType": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "editorialNoteTargetMissing": "El elemento de esta nota ya no existe.",
   "editorialSegmentMissing": "El segmento ya no existe o está ignorado.",
   "editorialCharacterNotLinked": "Vincula solo personajes de colecciones del proyecto.",
@@ -836,9 +1820,24 @@
   "resourceTermLimit": "Importa un máximo de 5000 términos a la vez.",
   "resourceGlossaryLanguages": "Los idiomas del glosario no coinciden con el proyecto.",
   "resourceNoBilingualUnits": "El archivo {format} no tiene unidades bilingües utilizables.",
-  "@resourceNoBilingualUnits": {"placeholders": {"format": {"type": "String"}}},
+  "@resourceNoBilingualUnits": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
   "visualCleanupError": "No se pudo registrar el archivo ({original}) y falló la limpieza local ({cleanup}). Contacta soporte antes de volver a importar.",
-  "@visualCleanupError": {"placeholders": {"original": {"type": "String"}, "cleanup": {"type": "String"}}},
+  "@visualCleanupError": {
+    "placeholders": {
+      "original": {
+        "type": "String"
+      },
+      "cleanup": {
+        "type": "String"
+      }
+    }
+  },
   "visualStoredContour": "Contorno visual inválido.",
   "visualStoredContourPoint": "Punto de contorno visual inválido.",
   "projectNameRequired": "Escribe un nombre para el proyecto.",
@@ -850,7 +1849,16 @@
   "preparingImport": "Preparando importación",
   "preparingOperation": "Preparando operación",
   "progressOf": "{current} de {total}",
-  "@progressOf": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}},
+  "@progressOf": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "defaultDocumentTitle": "Documento 1",
   "languageJapanese": "Japonés",
   "languageChinese": "Chino",

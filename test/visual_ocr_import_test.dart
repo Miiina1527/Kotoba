@@ -145,7 +145,11 @@ void main() {
             segments.first.sourceText,
             useEmbedded ? 'Native text' : 'こんにちは',
           );
-          expect(await db.select(db.segmentVisualLinks).get(), hasLength(2));
+          // OCR keeps page/bounds metadata but does not fabricate editable
+          // lettering regions from recognition boxes.
+          expect(await db.select(db.segmentVisualLinks).get(), isEmpty);
+          expect(await db.select(db.visualRegions).get(), isEmpty);
+          expect(segments.first.metadata, contains('"ocr"'));
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump(const Duration(milliseconds: 1));
         },
@@ -185,11 +189,9 @@ void main() {
         bytes: bytes,
       ),
     );
-    await SegmentRepository(db).importSegments(
-      documentId,
-      const [SegmentImportRow(source: 'Bubble text')],
-      provenance: 'test',
-    );
+    await SegmentRepository(db).importSegments(documentId, const [
+      SegmentImportRow(source: 'Bubble text'),
+    ], provenance: 'test');
     final segments = await db.select(db.segments).get();
     await tester.pumpWidget(
       ProviderScope(
@@ -515,7 +517,7 @@ void main() {
           .map((item) => item.sourceText),
       ['Existente'],
     );
-    expect(await db.select(db.segmentVisualLinks).get(), hasLength(1));
+    expect(await db.select(db.segmentVisualLinks).get(), isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });

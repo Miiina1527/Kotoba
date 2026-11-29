@@ -687,10 +687,7 @@ class _NarrativeCollectionTileState
                             } catch (error) {
                               if (mounted) {
                                 _message(
-                                  localizeEditorialError(
-                                    strings,
-                                    error,
-                                  ),
+                                  localizeEditorialError(strings, error),
                                 );
                               }
                             }

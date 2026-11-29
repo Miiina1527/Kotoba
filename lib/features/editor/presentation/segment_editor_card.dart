@@ -17,6 +17,8 @@ import 'review_segment_dialog.dart';
 import 'segment_editorial_badges.dart';
 import 'xliff_error_localization.dart';
 
+enum _SegmentMenuAction { history, split, toggleActive, delete }
+
 /// Cada fila posee su propio buffer y un guardado serializado.
 /// Al cambiar de documento, dispose solicita guardar el texto pendiente.
 class SegmentEditorCard extends ConsumerStatefulWidget {
@@ -28,11 +30,13 @@ class SegmentEditorCard extends ConsumerStatefulWidget {
     required this.showSuggestions,
     required this.onFocused,
     required this.onDraftChanged,
+    this.onSaveHandlerChanged,
     required this.isSelected,
     required this.onSelected,
     required this.onActiveChanged,
     required this.onDelete,
     this.compact = false,
+    this.autofocus = false,
     this.taggedXliff = false,
   });
 
@@ -42,11 +46,16 @@ class SegmentEditorCard extends ConsumerStatefulWidget {
   final bool showSuggestions;
   final VoidCallback onFocused;
   final ValueChanged<String> onDraftChanged;
+
+  /// Permite a la barra del editor forzar el guardado serializado de esta fila.
+  final void Function(String segmentId, Future<bool> Function()? handler)?
+  onSaveHandlerChanged;
   final bool isSelected;
   final ValueChanged<bool> onSelected;
   final Future<void> Function(Segment segment, bool isActive) onActiveChanged;
   final Future<void> Function(Segment segment) onDelete;
   final bool compact;
+  final bool autofocus;
   final bool taggedXliff;
 
   @override
@@ -65,7 +74,11 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
   bool _actionBusy = false;
   bool _applyingExternal = false;
   bool _disposing = false;
-  Future<(List<GlossaryEntry>, List<TranslationMemoryMatch>)>? _suggestions;
+  Future<
+    (List<GlossaryEntry>, List<TranslationMemoryMatch>, Map<String, String>)
+  >?
+  _suggestions;
+  bool _showAllSuggestions = false;
   Locale? _spellCheckLocale;
   TargetPlatform? _spellCheckPlatform;
   bool? _spellCheckMasksTags;
@@ -136,6 +149,7 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
     _focus = FocusNode();
     _controller.addListener(_onChanged);
     _focus.addListener(_onFocus);
+    widget.onSaveHandlerChanged?.call(widget.segment.id, _flush);
     if (widget.showSuggestions && widget.segment.isActive) _loadSuggestions();
   }
 
@@ -145,6 +159,7 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
     if (widget.showSuggestions != oldWidget.showSuggestions ||
         widget.segment.sourceText != oldWidget.segment.sourceText ||
         widget.segment.isActive != oldWidget.segment.isActive) {
+      _showAllSuggestions = false;
       if (widget.showSuggestions && widget.segment.isActive) {
         _loadSuggestions();
       } else {
@@ -184,6 +199,7 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
     _suggestions =
         Future.wait([
           glossary.matchingEntries(widget.projectId, widget.segment.sourceText),
+          glossary.watchForProject(widget.projectId).first,
           memory.search(
             projectId: widget.projectId,
             sourceText: widget.segment.sourceText,
@@ -191,7 +207,11 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
         ]).then(
           (values) => (
             values[0] as List<GlossaryEntry>,
-            values[1] as List<TranslationMemoryMatch>,
+            values[2] as List<TranslationMemoryMatch>,
+            {
+              for (final resource in values[1] as List<Glossary>)
+                resource.id: resource.name,
+            },
           ),
         );
   }
@@ -279,82 +299,269 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
     if (confirmed == true) await widget.onDelete(widget.segment);
   }
 
+  /// Un único menú para acciones secundarias y destructivas.
+  Widget _segmentActionsMenu() {
+    final strings = AppLocalizations.of(context)!;
+    return PopupMenuButton<_SegmentMenuAction>(
+      key: ValueKey('segment-actions-${widget.segment.id}'),
+      tooltip: strings.moreSegmentActions,
+      enabled: !_actionBusy,
+      icon: const Icon(Icons.more_vert),
+      onSelected: (action) {
+        switch (action) {
+          case _SegmentMenuAction.history:
+            unawaited(_showHistory());
+            break;
+          case _SegmentMenuAction.split:
+            unawaited(_split());
+            break;
+          case _SegmentMenuAction.toggleActive:
+            unawaited(_toggleActive());
+            break;
+          case _SegmentMenuAction.delete:
+            unawaited(_deletePermanently());
+            break;
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: _SegmentMenuAction.history,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            leading: const Icon(Icons.history_outlined),
+            title: Text(strings.confirmationHistory),
+          ),
+        ),
+        if (!widget.taggedXliff && widget.segment.isActive)
+          PopupMenuItem(
+            value: _SegmentMenuAction.split,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: const Icon(Icons.call_split),
+              title: Text(strings.splitSegment),
+            ),
+          ),
+        if (!widget.taggedXliff)
+          PopupMenuItem(
+            value: _SegmentMenuAction.toggleActive,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: Icon(
+                widget.segment.isActive
+                    ? Icons.visibility_off_outlined
+                    : Icons.restore,
+              ),
+              title: Text(
+                widget.segment.isActive
+                    ? strings.ignoreSegment
+                    : strings.restoreSegment,
+              ),
+            ),
+          ),
+        if (!widget.taggedXliff)
+          PopupMenuItem(
+            value: _SegmentMenuAction.delete,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                strings.deletePermanently,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Estado del autoguardado visible sin tener que abrir un diálogo.
+  Widget _saveStateIndicator(ThemeData theme, {bool compact = false}) {
+    final strings = AppLocalizations.of(context)!;
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _controller,
+      builder: (context, value, _) {
+        final pending = value.text != _lastQueued || _debounce != null;
+        final label = _saveError != null
+            ? strings.saveError(localizeXliffError(strings, _saveError!))
+            : _saving
+            ? strings.saving
+            : pending
+            ? strings.draftPending
+            : strings.draftSaved;
+        final color = _saveError != null
+            ? theme.colorScheme.error
+            : pending || _saving
+            ? theme.colorScheme.onSurfaceVariant
+            : theme.colorScheme.primary;
+        final icon = _saveError != null
+            ? Icons.error_outline
+            : pending
+            ? Icons.schedule_outlined
+            : Icons.check_circle_outline;
+        return Tooltip(
+          message: label,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_saving && _saveError == null)
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: color,
+                  ),
+                )
+              else
+                Icon(icon, size: 17, color: color),
+              if (!compact) ...[
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: theme.textTheme.labelSmall?.copyWith(color: color),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _suggestionPanel(ThemeData theme) {
     final strings = AppLocalizations.of(context)!;
     final future = _suggestions;
     if (future == null) return const SizedBox.shrink();
-    return FutureBuilder<(List<GlossaryEntry>, List<TranslationMemoryMatch>)>(
+    return FutureBuilder<
+      (List<GlossaryEntry>, List<TranslationMemoryMatch>, Map<String, String>)
+    >(
       future: future,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              strings.suggestionsLoadError('${snapshot.error}'),
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
+          return Text(
+            strings.suggestionsLoadError('${snapshot.error}'),
+            style: TextStyle(color: theme.colorScheme.error),
           );
         }
         if (!snapshot.hasData) {
-          return Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              strings.loadingSuggestions,
-              style: theme.textTheme.bodySmall,
-            ),
+          return Text(
+            strings.loadingSuggestions,
+            style: theme.textTheme.bodySmall,
           );
         }
-        final (terms, matches) = snapshot.data!;
+        final (terms, matches, glossaryNames) = snapshot.data!;
         if (terms.isEmpty && matches.isEmpty) return const SizedBox.shrink();
+        final visibleTerms = _showAllSuggestions ? terms : terms.take(3);
+        final visibleMatches = _showAllSuggestions ? matches : matches.take(3);
+        final hasMore = terms.length > 3 || matches.length > 3;
         return Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (terms.isNotEmpty) ...[
-                Text(
-                  strings.glossaryHeading,
-                  style: theme.textTheme.labelSmall,
-                ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final term in terms.take(12))
-                      ActionChip(
-                        avatar: const Icon(Icons.menu_book_outlined, size: 16),
-                        label: Text(
-                          '${term.sourceTerm} → ${term.preferredTarget}',
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: theme.colorScheme.outlineVariant),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (terms.isNotEmpty) ...[
+                    Text(
+                      strings.glossaryHeading,
+                      style: theme.textTheme.labelMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    for (final term in visibleTerms)
+                      ListTile(
+                        dense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 4,
                         ),
-                        onPressed: () => _applySuggestion(term.preferredTarget),
+                        leading: const Icon(Icons.menu_book_outlined, size: 20),
+                        title: Text(term.preferredTarget),
+                        subtitle: Text(
+                          '${term.sourceTerm} · '
+                          '${glossaryNames[term.glossaryId] ?? strings.glossaryHeading}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: const Icon(Icons.add_circle_outline),
+                        onTap: () => _applySuggestion(term.preferredTarget),
                       ),
                   ],
-                ),
-              ],
-              if (matches.isNotEmpty) ...[
-                Text(strings.memoryHeading, style: theme.textTheme.labelSmall),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final match in matches)
-                      ActionChip(
-                        avatar: const Icon(
-                          Icons.auto_stories_outlined,
-                          size: 16,
+                  if (matches.isNotEmpty) ...[
+                    if (terms.isNotEmpty) const SizedBox(height: 8),
+                    Text(
+                      strings.memoryHeading,
+                      style: theme.textTheme.labelMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    for (final match in visibleMatches)
+                      ListTile(
+                        dense: true,
+                        isThreeLine: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 4,
                         ),
-                        label: Text(
-                          '${(match.similarity * 100).round()}% · ${match.targetText}',
+                        leading: CircleAvatar(
+                          radius: 24,
+                          child: Text(
+                            '${(match.similarity * 100).round()}%',
+                            style: theme.textTheme.labelSmall,
+                          ),
                         ),
-                        tooltip: '${match.memoryName}: ${match.sourceText}',
-                        onPressed: () => _applySuggestion(match.targetText),
+                        title: Text(
+                          match.targetText,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          '${match.sourceText}\n${match.memoryName}',
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: const Icon(Icons.add_circle_outline),
+                        onTap: () => _applySuggestion(match.targetText),
                       ),
                   ],
-                ),
-              ],
-              Text(
-                strings.insertSuggestionHint,
-                style: theme.textTheme.bodySmall,
+                  if (hasMore)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => setState(
+                          () => _showAllSuggestions = !_showAllSuggestions,
+                        ),
+                        icon: Icon(
+                          _showAllSuggestions
+                              ? Icons.expand_less
+                              : Icons.expand_more,
+                        ),
+                        label: Text(
+                          _showAllSuggestions
+                              ? strings.showFewerSuggestions
+                              : strings.showMoreSuggestions,
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      strings.insertSuggestionHint,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         );
       },
@@ -638,6 +845,7 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
                           child: TextField(
                             controller: _controller,
                             focusNode: _focus,
+                            autofocus: widget.autofocus,
                             inputFormatters: widget.taggedXliff
                                 ? [TagInputFormatter()]
                                 : null,
@@ -675,48 +883,8 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
                             ),
                           ),
                         ),
-                        IconButton(
-                          tooltip: strings.confirmationHistory,
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _showHistory,
-                          icon: const Icon(Icons.history),
-                        ),
-                        IconButton(
-                          tooltip: widget.segment.isActive
-                              ? strings.ignoreSegment
-                              : strings.restoreSegment,
-                          visualDensity: VisualDensity.compact,
-                          onPressed: widget.taggedXliff ? null : _toggleActive,
-                          icon: Icon(
-                            widget.segment.isActive
-                                ? Icons.visibility_off_outlined
-                                : Icons.restore,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: strings.deletePermanently,
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _actionBusy || widget.taggedXliff
-                              ? null
-                              : _deletePermanently,
-                          icon: const Icon(Icons.delete_outline),
-                        ),
-                        if (_saveError != null)
-                          Tooltip(
-                            message: strings.saveError(
-                              localizeXliffError(strings, _saveError!),
-                            ),
-                            child: Icon(
-                              Icons.error_outline,
-                              color: theme.colorScheme.error,
-                            ),
-                          )
-                        else if (_saving)
-                          const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
+                        _segmentActionsMenu(),
+                        _saveStateIndicator(theme, compact: true),
                       ],
                     ),
                   ),
@@ -751,6 +919,7 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
   @override
   void dispose() {
     _disposing = true;
+    widget.onSaveHandlerChanged?.call(widget.segment.id, null);
     // No llamar setState durante dispose. Encolar una ultima escritura pendiente.
     final current = _controller.text;
     if (current != _lastQueued) {
@@ -800,40 +969,8 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
                   ),
                   const SizedBox(width: 10),
                   StatusBadge(status: widget.segment.status),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    tooltip: strings.splitSegment,
-                    onPressed:
-                        _actionBusy ||
-                            !widget.segment.isActive ||
-                            widget.taggedXliff
-                        ? null
-                        : _split,
-                    icon: const Icon(Icons.call_split),
-                  ),
-                  IconButton(
-                    tooltip: widget.segment.isActive
-                        ? strings.ignoreSegment
-                        : strings.restoreSegment,
-                    onPressed: widget.taggedXliff ? null : _toggleActive,
-                    icon: Icon(
-                      widget.segment.isActive
-                          ? Icons.visibility_off_outlined
-                          : Icons.restore,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: strings.deletePermanently,
-                    onPressed: _actionBusy || widget.taggedXliff
-                        ? null
-                        : _deletePermanently,
-                    icon: const Icon(Icons.delete_outline),
-                  ),
-                  IconButton(
-                    tooltip: strings.confirmationHistory,
-                    onPressed: _showHistory,
-                    icon: const Icon(Icons.history),
-                  ),
+                  const SizedBox(width: 12),
+                  _segmentActionsMenu(),
                 ],
               ),
               const SizedBox(height: 8),
@@ -866,6 +1003,7 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
                   final target = TextField(
                     controller: _controller,
                     focusNode: _focus,
+                    autofocus: widget.autofocus,
                     inputFormatters: widget.taggedXliff
                         ? [TagInputFormatter()]
                         : null,
@@ -924,18 +1062,8 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  if (_saving)
-                    Text(strings.saving, style: const TextStyle(fontSize: 12)),
-                  if (_saveError != null)
-                    Text(
-                      strings.saveError(
-                        localizeXliffError(strings, _saveError!),
-                      ),
-                      style: TextStyle(
-                        color: theme.colorScheme.error,
-                        fontSize: 12,
-                      ),
-                    ),
+                  _saveStateIndicator(theme),
+                  const SizedBox(width: 8),
                   if (status == SegmentStatus.translated)
                     OutlinedButton.icon(
                       onPressed: _actionBusy || !widget.segment.isActive

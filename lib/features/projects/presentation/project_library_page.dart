@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/widgets/kotoba_logo.dart';
 import '../../../core/widgets/import_progress.dart';
@@ -34,6 +36,115 @@ class ProjectLibraryPage extends ConsumerStatefulWidget {
 
 class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
   String _search = '';
+  String? _portfolioUrl;
+  static const _portfolioPreference = 'kotoba.portfolioUrl';
+  static const _builtInPortfolioUrl = String.fromEnvironment(
+    'KOTOBA_PORTFOLIO_URL',
+    defaultValue: 'https://miiina1527.github.io/portafoliowebp',
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPortfolioUrl();
+  }
+
+  Future<void> _loadPortfolioUrl() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(
+          () => _portfolioUrl = preferences.getString(_portfolioPreference),
+        );
+      }
+    } catch (_) {
+      // Local projects remain usable when platform preferences are unavailable.
+    }
+  }
+
+  Future<void> _configurePortfolioUrl() async {
+    final strings = AppLocalizations.of(context)!;
+    final controller = TextEditingController(text: _portfolioUrl ?? '');
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(strings.configurePortfolio),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.url,
+          autofillHints: const [AutofillHints.url],
+          decoration: InputDecoration(
+            labelText: strings.portfolioUrl,
+            hintText: 'https://username.github.io/',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: Text(strings.save),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || choice == null) return;
+    final uri = Uri.tryParse(choice);
+    if (choice.isNotEmpty &&
+        (uri == null || uri.scheme != 'https' || uri.host.isEmpty)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(strings.portfolioInvalidUrl)));
+      return;
+    }
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (choice.isEmpty) {
+        await preferences.remove(_portfolioPreference);
+      } else {
+        await preferences.setString(_portfolioPreference, choice);
+      }
+      if (mounted)
+        setState(() => _portfolioUrl = choice.isEmpty ? null : choice);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.portfolioError('$error'))),
+        );
+      }
+    }
+  }
+
+  Future<void> _openPortfolio() async {
+    final strings = AppLocalizations.of(context)!;
+    final url = _builtInPortfolioUrl.isNotEmpty
+        ? _builtInPortfolioUrl
+        : _portfolioUrl;
+    if (url == null || url.isEmpty) {
+      await _configurePortfolioUrl();
+      return;
+    }
+    try {
+      final uri = Uri.parse(url);
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(strings.portfolioError(strings.portfolioInvalidUrl)),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.portfolioError('$error'))),
+        );
+      }
+    }
+  }
 
   Future<void> _chooseCreation() async {
     final strings = AppLocalizations.of(context)!;
@@ -602,9 +713,28 @@ class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
                     style: theme.textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    strings.offlineDescription,
-                    style: theme.textTheme.bodyMedium,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        strings.offlineDescription,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      TextButton.icon(
+                        key: const ValueKey('portfolio-link'),
+                        onPressed: _openPortfolio,
+                        icon: const Icon(Icons.open_in_new, size: 19),
+                        label: Text(strings.portfolio),
+                      ),
+                      if (_builtInPortfolioUrl.isEmpty)
+                        IconButton(
+                          tooltip: strings.configurePortfolio,
+                          onPressed: _configurePortfolioUrl,
+                          icon: const Icon(Icons.link, size: 20),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 20),
                   TextField(

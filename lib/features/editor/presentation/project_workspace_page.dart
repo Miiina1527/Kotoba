@@ -49,11 +49,27 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
   String? _focusedSegmentId;
   final Set<String> _selectedSegmentIds = {};
   final Map<String, String> _pendingDrafts = {};
+  final Map<String, Future<bool> Function()> _segmentFlushers = {};
+
+  void _registerSegmentFlusher(
+    String segmentId,
+    Future<bool> Function()? handler,
+  ) {
+    if (handler == null) {
+      _segmentFlushers.remove(segmentId);
+    } else {
+      _segmentFlushers[segmentId] = handler;
+    }
+  }
+
   String _segmentSearch = '';
   String _statusFilter = 'all';
   final Map<String, String> _pageFiltersByDocument = {};
   bool _focusedMode = false;
+  bool _confirmingFocused = false;
   bool _compactView = false;
+  bool _showMobileEditorFilters = false;
+  bool _phoneCombinedShowsVisual = false;
   bool _splitWindowsPanels = false;
   int _smallPaneIndex = 1;
   double _smallVisualFlex = 4;
@@ -89,7 +105,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
     });
   }
 
-  Future<bool> _savePendingDrafts() async {
+  Future<bool> _savePendingDrafts({bool showSuccess = true}) async {
     final strings = AppLocalizations.of(context)!;
     final drafts = Map<String, String>.of(_pendingDrafts);
     if (drafts.isEmpty) return true;
@@ -104,7 +120,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
           _pendingDrafts.remove(entry.key);
         }
       }
-      if (mounted) {
+      if (mounted && showSuccess) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(strings.saveDraftsDone)));
@@ -124,13 +140,37 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
     }
   }
 
-  Future<void> _confirmFocusedSegment() async {
+  /// Confirma el segmento enfocado y avanza solo si la confirmación tuvo éxito.
+  Future<void> _confirmFocusedSegment(List<Segment> visible) async {
+    if (_confirmingFocused) return;
     final strings = AppLocalizations.of(context)!;
     final id = _focusedSegmentId;
-    if (id == null) return;
-    if (!await _savePendingDrafts()) return;
+    final index = visible.indexWhere((segment) => segment.id == id);
+    if (id == null || index < 0) return;
+    final segment = visible[index];
+    final draft = _pendingDrafts[id] ?? segment.draftText;
+    final editedReviewed =
+        segment.status == SegmentStatus.reviewed.value &&
+        draft != segment.draftText;
+    if (!segment.isActive ||
+        draft.trim().isEmpty ||
+        (segment.status == SegmentStatus.reviewed.value && !editedReviewed)) {
+      return;
+    }
+    setState(() => _confirmingFocused = true);
     try {
+      // La fila tiene su propio debounce/cola de guardado. Vaciarla primero
+      // impide que un guardado tardío invalide la confirmación recién creada.
+      final flusher = _segmentFlushers[id];
+      if (flusher != null) {
+        if (!await flusher() || !mounted) return;
+        if (_pendingDrafts[id] == draft) _pendingDrafts.remove(id);
+      }
+      if (!await _savePendingDrafts(showSuccess: false) || !mounted) return;
       await ref.read(segmentRepositoryProvider).confirm(id);
+      if (mounted && index < visible.length - 1) {
+        _focusSegment(visible[index + 1].id);
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -141,6 +181,8 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _confirmingFocused = false);
     }
   }
 
@@ -718,8 +760,8 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+                    horizontal: 8,
+                    vertical: 3,
                   ),
                   child: Row(
                     children: [
@@ -730,8 +772,11 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                           isExpanded: true,
                           decoration: InputDecoration(
                             labelText: strings.document,
-                            prefixIcon: Icon(Icons.description_outlined),
                             isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 9,
+                            ),
                           ),
                           items: [
                             for (final doc in documents)
@@ -769,6 +814,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                         chosenDocument,
                         project.sourceLanguage,
                         project.targetLanguage,
+                        compactToolbar: true,
                       ),
                       _contextPanel(chosen, activeSegments, project),
                       _editorVisualWorkspace(
@@ -782,6 +828,9 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                   ),
                 ),
                 NavigationBar(
+                  height: 68,
+                  labelBehavior:
+                      NavigationDestinationLabelBehavior.onlyShowSelected,
                   selectedIndex: _smallPaneIndex,
                   onDestinationSelected: (index) =>
                       setState(() => _smallPaneIndex = index),
@@ -835,6 +884,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
         focusedSegmentId: _focusedSegmentId,
         onSegmentFocused: _focusSegment,
         embedded: true,
+        compactControls: true,
       );
       final editor = _segmentWorkspace(
         documentId,
@@ -842,7 +892,51 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
         document,
         project.sourceLanguage,
         project.targetLanguage,
+        compactToolbar: true,
       );
+      // On narrow phones, two simultaneous panes leave too little vertical
+      // room for either reading or editing. Switch between full-height panes
+      // while preserving both widgets' state in an IndexedStack.
+      if (constraints.maxWidth < 600) {
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment<bool>(
+                          value: false,
+                          icon: const Icon(Icons.edit_note_outlined, size: 18),
+                          label: Text(AppLocalizations.of(context)!.editor),
+                        ),
+                        ButtonSegment<bool>(
+                          value: true,
+                          icon: const Icon(Icons.image_outlined, size: 18),
+                          label: Text(AppLocalizations.of(context)!.viewPage),
+                        ),
+                      ],
+                      selected: {_phoneCombinedShowsVisual},
+                      onSelectionChanged: (selected) => setState(
+                        () => _phoneCombinedShowsVisual = selected.first,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: IndexedStack(
+                index: _phoneCombinedShowsVisual ? 0 : 1,
+                children: [visual, editor],
+              ),
+            ),
+          ],
+        );
+      }
       if (horizontal) {
         return Row(
           children: [
@@ -1080,6 +1174,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                   focusedSegmentId: focusedId,
                   onSegmentFocused: _focusSegment,
                   embedded: true,
+                  compactControls: true,
                 ),
                 if (focused == null)
                   _UtilityPlaceholder(
@@ -1361,13 +1456,239 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
     );
   }
 
+  /// Phone and narrow split-pane toolbar: the editor must remain the main
+  /// content, not a tall stack of search fields and import/export buttons.
+  Widget _mobileEditorToolbar({
+    required String documentId,
+    required Document document,
+    required String sourceLanguage,
+    required String targetLanguage,
+    required List<Segment> segments,
+    required List<Segment> shown,
+    required List<Segment> visible,
+    required int translated,
+    required int focusedIndex,
+    required bool canConfirmFocused,
+    required bool canUndo,
+  }) {
+    final strings = AppLocalizations.of(context)!;
+    final tagged = document.taggedXliff != null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${strings.bilingualEditor} · $translated/${segments.length}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              IconButton(
+                tooltip: strings.searchInDocument,
+                isSelected: _showMobileEditorFilters,
+                onPressed: () => setState(
+                  () => _showMobileEditorFilters = !_showMobileEditorFilters,
+                ),
+                icon: const Icon(Icons.search),
+              ),
+              IconButton(
+                tooltip: _focusedMode
+                    ? strings.showAllSegments
+                    : strings.focusMode,
+                isSelected: _focusedMode,
+                onPressed: () => setState(() => _focusedMode = !_focusedMode),
+                icon: const Icon(Icons.center_focus_strong),
+              ),
+              PopupMenuButton<String>(
+                key: const ValueKey('mobile-editor-actions'),
+                tooltip: strings.projectTools,
+                icon: const Icon(Icons.more_vert),
+                onSelected: (action) {
+                  if (action == 'save') {
+                    _savePendingDrafts();
+                  } else if (action == 'compact') {
+                    setState(() => _compactView = !_compactView);
+                  } else if (action == 'import') {
+                    _importFile(documentId, sourceLanguage, targetLanguage);
+                  } else if (action == 'importXliff') {
+                    _importTaggedXliff(documentId);
+                  } else if (action == 'paste') {
+                    _addSegments(documentId);
+                  } else if (action == 'export') {
+                    _exportSegments(
+                      shown,
+                      document,
+                      sourceLanguage,
+                      targetLanguage,
+                    );
+                  } else if (action == 'exportXliff') {
+                    _exportTaggedXliff(documentId);
+                  } else if (action == 'undo') {
+                    _undoLastOperation(documentId);
+                  } else if (action == 'merge') {
+                    _mergeSelected(segments);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'save',
+                    child: Text(strings.saveAllDrafts),
+                  ),
+                  PopupMenuItem(
+                    value: 'compact',
+                    child: Text(
+                      _compactView
+                          ? strings.switchToCards
+                          : strings.switchToCompact,
+                    ),
+                  ),
+                  if (!tagged) ...[
+                    PopupMenuItem(
+                      value: 'import',
+                      child: Text(strings.importSegmentsMetadata),
+                    ),
+                    PopupMenuItem(
+                      value: 'importXliff',
+                      child: Text(strings.importProtectedXliff),
+                    ),
+                    PopupMenuItem(
+                      value: 'paste',
+                      child: Text(strings.pasteText),
+                    ),
+                    if (shown.isNotEmpty)
+                      PopupMenuItem(
+                        value: 'export',
+                        child: Text(strings.exportScript),
+                      ),
+                    if (canUndo)
+                      PopupMenuItem(value: 'undo', child: Text(strings.undo)),
+                    if (_selectedSegmentIds.length > 1)
+                      PopupMenuItem(
+                        value: 'merge',
+                        child: Text(
+                          strings.mergeCount(_selectedSegmentIds.length),
+                        ),
+                      ),
+                  ] else
+                    PopupMenuItem(
+                      value: 'exportXliff',
+                      child: Text(strings.exportProtectedXliff),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          if (_focusedMode && visible.isNotEmpty)
+            Row(
+              children: [
+                IconButton(
+                  tooltip: strings.previousSegment,
+                  onPressed: focusedIndex > 0
+                      ? () => _moveFocus(visible, -1)
+                      : null,
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: canConfirmFocused
+                        ? () => _confirmFocusedSegment(visible)
+                        : null,
+                    icon: const Icon(Icons.check_circle_outline, size: 19),
+                    label: Text(
+                      strings.confirmAndNext,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: strings.nextSegment,
+                  onPressed:
+                      focusedIndex >= 0 && focusedIndex < visible.length - 1
+                      ? () => _moveFocus(visible, 1)
+                      : null,
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+          if (_showMobileEditorFilters)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextField(
+                      onChanged: (value) =>
+                          setState(() => _segmentSearch = value),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search, size: 20),
+                        hintText: strings.searchInDocument,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    flex: 2,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _statusFilter,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: strings.status,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 8,
+                        ),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: 'all',
+                          child: Text(
+                            strings.allStatuses,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'ignored',
+                          child: Text(strings.ignored),
+                        ),
+                        for (final status in SegmentStatus.values)
+                          DropdownMenuItem(
+                            value: status.value,
+                            child: Text(
+                              status.localizedLabel(strings),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _statusFilter = value ?? 'all'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _segmentWorkspace(
     String documentId,
     String selectedPage,
     Document document,
     String sourceLanguage,
-    String targetLanguage,
-  ) {
+    String targetLanguage, {
+    bool compactToolbar = false,
+  }) {
     final strings = AppLocalizations.of(context)!;
     final segmentsAsync = ref.watch(segmentsProvider(documentId));
     final operationAsync = ref.watch(lastSegmentOperationProvider(documentId));
@@ -1410,12 +1731,26 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                   .where((segment) => segment.id == _focusedSegmentId)
                   .toList()
             : visible;
+        final focusedIndex = visible.indexWhere(
+          (segment) => segment.id == _focusedSegmentId,
+        );
+        final focused = focusedIndex < 0 ? null : visible[focusedIndex];
+        final focusedDraft = focused == null
+            ? ''
+            : _pendingDrafts[focused.id] ?? focused.draftText;
+        final canConfirmFocused =
+            !_confirmingFocused &&
+            focused != null &&
+            focused.isActive &&
+            focusedDraft.trim().isNotEmpty &&
+            (focused.status != SegmentStatus.reviewed.value ||
+                focusedDraft != focused.draftText);
         return CallbackShortcuts(
           bindings: {
             SingleActivator(LogicalKeyboardKey.keyS, control: true):
                 _savePendingDrafts,
-            SingleActivator(LogicalKeyboardKey.enter, control: true):
-                _confirmFocusedSegment,
+            SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
+                _confirmFocusedSegment(visible),
             SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () =>
                 _moveFocus(visible, 1),
             SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () =>
@@ -1425,206 +1760,243 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
             autofocus: true,
             child: Column(
               children: [
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).width < 600
-                        ? MediaQuery.sizeOf(context).height * 0.30
-                        : double.infinity,
-                  ),
-                  child: SingleChildScrollView(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      strings.bilingualEditor,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleLarge,
-                                    ),
-                                    Text(
-                                      strings.confirmedSegmentCount(
-                                        translated,
-                                        segments.length,
+                if (compactToolbar || MediaQuery.sizeOf(context).width < 600)
+                  _mobileEditorToolbar(
+                    documentId: documentId,
+                    document: document,
+                    sourceLanguage: sourceLanguage,
+                    targetLanguage: targetLanguage,
+                    segments: segments,
+                    shown: shown,
+                    visible: visible,
+                    translated: translated,
+                    focusedIndex: focusedIndex,
+                    canConfirmFocused: canConfirmFocused,
+                    canUndo: operationAsync.value != null,
+                  )
+                else
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxHeight: double.infinity,
+                    ),
+                    child: SingleChildScrollView(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        strings.bilingualEditor,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.titleLarge,
                                       ),
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: strings.saveAllDrafts,
-                                onPressed: _savePendingDrafts,
-                                icon: const Icon(Icons.save_outlined),
-                              ),
-                              IconButton(
-                                tooltip: _focusedMode
-                                    ? strings.showAllSegments
-                                    : strings.focusMode,
-                                onPressed: () => setState(
-                                  () => _focusedMode = !_focusedMode,
-                                ),
-                                isSelected: _focusedMode,
-                                icon: const Icon(Icons.center_focus_strong),
-                              ),
-                              IconButton(
-                                tooltip: _compactView
-                                    ? strings.switchToCards
-                                    : strings.switchToCompact,
-                                onPressed: () => setState(
-                                  () => _compactView = !_compactView,
-                                ),
-                                isSelected: _compactView,
-                                icon: Icon(
-                                  _compactView
-                                      ? Icons.view_agenda_outlined
-                                      : Icons.grid_view_outlined,
-                                ),
-                              ),
-                              if (_focusedMode) ...[
-                                IconButton(
-                                  tooltip: strings.previousSegment,
-                                  onPressed: () => _moveFocus(visible, -1),
-                                  icon: const Icon(Icons.keyboard_arrow_up),
+                                      Text(
+                                        strings.confirmedSegmentCount(
+                                          translated,
+                                          segments.length,
+                                        ),
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                                 IconButton(
-                                  tooltip: strings.nextSegment,
-                                  onPressed: () => _moveFocus(visible, 1),
-                                  icon: const Icon(Icons.keyboard_arrow_down),
+                                  tooltip: strings.saveAllDrafts,
+                                  onPressed: _savePendingDrafts,
+                                  icon: const Icon(Icons.save_outlined),
+                                ),
+                                IconButton(
+                                  tooltip: _focusedMode
+                                      ? strings.showAllSegments
+                                      : strings.focusMode,
+                                  onPressed: () => setState(
+                                    () => _focusedMode = !_focusedMode,
+                                  ),
+                                  isSelected: _focusedMode,
+                                  icon: const Icon(Icons.center_focus_strong),
+                                ),
+                                IconButton(
+                                  tooltip: _compactView
+                                      ? strings.switchToCards
+                                      : strings.switchToCompact,
+                                  onPressed: () => setState(
+                                    () => _compactView = !_compactView,
+                                  ),
+                                  isSelected: _compactView,
+                                  icon: Icon(
+                                    _compactView
+                                        ? Icons.view_agenda_outlined
+                                        : Icons.grid_view_outlined,
+                                  ),
                                 ),
                               ],
+                            ),
+                            if (_focusedMode && visible.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  IconButton.outlined(
+                                    tooltip: strings.previousSegment,
+                                    onPressed: focusedIndex > 0
+                                        ? () => _moveFocus(visible, -1)
+                                        : null,
+                                    icon: const Icon(Icons.keyboard_arrow_up),
+                                  ),
+                                  FilledButton.icon(
+                                    onPressed: canConfirmFocused
+                                        ? () => _confirmFocusedSegment(visible)
+                                        : null,
+                                    icon: const Icon(
+                                      Icons.check_circle_outline,
+                                    ),
+                                    label: Text(strings.confirmAndNext),
+                                  ),
+                                  IconButton.outlined(
+                                    tooltip: strings.nextSegment,
+                                    onPressed:
+                                        focusedIndex >= 0 &&
+                                            focusedIndex < visible.length - 1
+                                        ? () => _moveFocus(visible, 1)
+                                        : null,
+                                    icon: const Icon(Icons.keyboard_arrow_down),
+                                  ),
+                                ],
+                              ),
                             ],
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              SizedBox(
-                                width: 260,
-                                child: TextField(
-                                  onChanged: (value) =>
-                                      setState(() => _segmentSearch = value),
-                                  decoration: InputDecoration(
-                                    prefixIcon: Icon(Icons.search),
-                                    labelText: strings.searchInDocument,
-                                    isDense: true,
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 260,
+                                  child: TextField(
+                                    onChanged: (value) =>
+                                        setState(() => _segmentSearch = value),
+                                    decoration: InputDecoration(
+                                      prefixIcon: Icon(Icons.search),
+                                      labelText: strings.searchInDocument,
+                                      isDense: true,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              SizedBox(
-                                width: 180,
-                                child: DropdownButtonFormField<String>(
-                                  initialValue: _statusFilter,
-                                  isExpanded: true,
-                                  decoration: InputDecoration(
-                                    labelText: strings.status,
-                                    isDense: true,
-                                  ),
-                                  items: [
-                                    DropdownMenuItem(
-                                      value: 'all',
-                                      child: Text(
-                                        strings.allStatuses,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                                SizedBox(
+                                  width: 180,
+                                  child: DropdownButtonFormField<String>(
+                                    initialValue: _statusFilter,
+                                    isExpanded: true,
+                                    decoration: InputDecoration(
+                                      labelText: strings.status,
+                                      isDense: true,
                                     ),
-                                    DropdownMenuItem(
-                                      value: 'ignored',
-                                      child: Text(
-                                        strings.ignored,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    for (final status in SegmentStatus.values)
+                                    items: [
                                       DropdownMenuItem(
-                                        value: status.value,
+                                        value: 'all',
                                         child: Text(
-                                          status.localizedLabel(strings),
+                                          strings.allStatuses,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                  ],
-                                  onChanged: (value) => setState(
-                                    () => _statusFilter = value ?? 'all',
-                                  ),
-                                ),
-                              ),
-                              _importMenuButton(
-                                documentId: documentId,
-                                sourceLanguage: sourceLanguage,
-                                targetLanguage: targetLanguage,
-                                disabled: document.taggedXliff != null,
-                                label: strings.import,
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: document.taggedXliff != null
-                                    ? null
-                                    : () => _addSegments(documentId),
-                                icon: const Icon(Icons.paste_outlined),
-                                label: Text(strings.pasteText),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed:
-                                    shown.isEmpty ||
-                                        document.taggedXliff != null
-                                    ? null
-                                    : () => _exportSegments(
-                                        shown,
-                                        document,
-                                        sourceLanguage,
-                                        targetLanguage,
+                                      DropdownMenuItem(
+                                        value: 'ignored',
+                                        child: Text(
+                                          strings.ignored,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
-                                icon: const Icon(Icons.download_outlined),
-                                label: Text(strings.exportScript),
-                              ),
-                              if (document.taggedXliff != null)
-                                FilledButton.tonalIcon(
-                                  onPressed: () =>
-                                      _exportTaggedXliff(documentId),
-                                  icon: const Icon(Icons.download),
-                                  label: Text(strings.exportProtectedXliff),
-                                ),
-                              OutlinedButton.icon(
-                                onPressed:
-                                    operationAsync.value == null ||
-                                        document.taggedXliff != null
-                                    ? null
-                                    : () => _undoLastOperation(documentId),
-                                icon: const Icon(Icons.undo),
-                                label: Text(strings.undo),
-                              ),
-                              if (_selectedSegmentIds.length > 1 &&
-                                  document.taggedXliff == null)
-                                OutlinedButton.icon(
-                                  onPressed: () => _mergeSelected(segments),
-                                  icon: const Icon(Icons.merge_type),
-                                  label: Text(
-                                    strings.mergeCount(
-                                      _selectedSegmentIds.length,
+                                      for (final status in SegmentStatus.values)
+                                        DropdownMenuItem(
+                                          value: status.value,
+                                          child: Text(
+                                            status.localizedLabel(strings),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                    ],
+                                    onChanged: (value) => setState(
+                                      () => _statusFilter = value ?? 'all',
                                     ),
                                   ),
                                 ),
-                            ],
-                          ),
-                        ],
+                                _importMenuButton(
+                                  documentId: documentId,
+                                  sourceLanguage: sourceLanguage,
+                                  targetLanguage: targetLanguage,
+                                  disabled: document.taggedXliff != null,
+                                  label: strings.import,
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: document.taggedXliff != null
+                                      ? null
+                                      : () => _addSegments(documentId),
+                                  icon: const Icon(Icons.paste_outlined),
+                                  label: Text(strings.pasteText),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed:
+                                      shown.isEmpty ||
+                                          document.taggedXliff != null
+                                      ? null
+                                      : () => _exportSegments(
+                                          shown,
+                                          document,
+                                          sourceLanguage,
+                                          targetLanguage,
+                                        ),
+                                  icon: const Icon(Icons.download_outlined),
+                                  label: Text(strings.exportScript),
+                                ),
+                                if (document.taggedXliff != null)
+                                  FilledButton.tonalIcon(
+                                    onPressed: () =>
+                                        _exportTaggedXliff(documentId),
+                                    icon: const Icon(Icons.download),
+                                    label: Text(strings.exportProtectedXliff),
+                                  ),
+                                OutlinedButton.icon(
+                                  onPressed:
+                                      operationAsync.value == null ||
+                                          document.taggedXliff != null
+                                      ? null
+                                      : () => _undoLastOperation(documentId),
+                                  icon: const Icon(Icons.undo),
+                                  label: Text(strings.undo),
+                                ),
+                                if (_selectedSegmentIds.length > 1 &&
+                                    document.taggedXliff == null)
+                                  OutlinedButton.icon(
+                                    onPressed: () => _mergeSelected(segments),
+                                    icon: const Icon(Icons.merge_type),
+                                    label: Text(
+                                      strings.mergeCount(
+                                        _selectedSegmentIds.length,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
                 const Divider(height: 1),
                 Expanded(
                   child: segments.isEmpty
@@ -1664,9 +2036,21 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                                   segment.id == _focusedSegmentId,
                               taggedXliff: document.taggedXliff != null,
                               compact: _compactView,
+                              autofocus:
+                                  _focusedMode &&
+                                  segment.id == _focusedSegmentId,
                               onFocused: () => _focusSegment(segment.id),
-                              onDraftChanged: (text) =>
-                                  _pendingDrafts[segment.id] = text,
+                              onSaveHandlerChanged: _registerSegmentFlusher,
+                              onDraftChanged: (text) {
+                                _pendingDrafts[segment.id] = text;
+                                // En modo enfoque habilitar Confirmar al escribir,
+                                // sin reconstruir todo el editor en modo tabla.
+                                if (_focusedMode &&
+                                    segment.id == _focusedSegmentId &&
+                                    mounted) {
+                                  setState(() {});
+                                }
+                              },
                               isSelected: _selectedSegmentIds.contains(
                                 segment.id,
                               ),

@@ -21,6 +21,7 @@ import 'visual_import_localization.dart';
 import '../data/visual_asset_repository.dart';
 import '../data/visual_problem.dart';
 import '../domain/magnetic_lasso.dart';
+import '../domain/visual_text_appearance.dart';
 import 'visual_ocr_import.dart';
 import 'visual_polygon_editor.dart';
 
@@ -33,6 +34,7 @@ class VisualContextDialog extends ConsumerStatefulWidget {
     this.focusedSegmentId,
     this.onSegmentFocused,
     this.embedded = false,
+    this.compactControls = false,
   });
 
   final String projectId;
@@ -41,6 +43,7 @@ class VisualContextDialog extends ConsumerStatefulWidget {
   final String? focusedSegmentId;
   final ValueChanged<String>? onSegmentFocused;
   final bool embedded;
+  final bool compactControls;
 
   @override
   ConsumerState<VisualContextDialog> createState() =>
@@ -52,28 +55,54 @@ class _TranslationPainter extends CustomPainter {
     required this.text,
     required this.background,
     required this.textDirection,
+    this.sourceText = '',
+    this.sourceInk,
+    this.sourceFontFamily,
     this.polygon,
   });
 
   final String text;
+  final String sourceText;
   final Color background;
+  final Color? sourceInk;
+  final String? sourceFontFamily;
   final TextDirection textDirection;
   final List<Offset>? polygon;
 
+  Color get _ink => usesSameWritingSystem(sourceText, text) && sourceInk != null
+      ? sourceInk!
+      : defaultOverlayInk(background);
+  String? get _fontFamily =>
+      usesSameWritingSystem(sourceText, text) ? sourceFontFamily : null;
+
   TextPainter? _fitText(Size size) {
+    // Never cover original text with a background when the translation could
+    // only be shown at an unreadable size. OCR boxes often have this problem.
+    if (size.width < 24 || size.height < 16) return null;
     final maxFontSize = math.min(size.width * 0.18, size.height * 0.24);
-    final maxTextWidth = size.width * 0.82;
-    final maxTextHeight = size.height * 0.76;
-    for (var fontSize = maxFontSize; fontSize >= 3; fontSize -= 0.5) {
+    final maxTextWidth = size.width * 0.88;
+    final maxTextHeight = size.height * 0.84;
+    for (var fontSize = maxFontSize; fontSize >= 6.5; fontSize -= 0.5) {
       final candidate = TextPainter(
         text: TextSpan(
           text: text,
-          style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontSize: fontSize,
+            fontFamily: _fontFamily,
+            color: _ink,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         textAlign: TextAlign.center,
         textDirection: textDirection,
       )..layout(maxWidth: maxTextWidth);
-      if (candidate.height <= maxTextHeight) return candidate;
+      if (candidate.height <= maxTextHeight &&
+          candidate.computeLineMetrics().every(
+            (line) => line.width <= maxTextWidth + 1,
+          ) &&
+          !candidate.didExceedMaxLines) {
+        return candidate;
+      }
       candidate.dispose();
     }
     return null;
@@ -88,9 +117,11 @@ class _TranslationPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final fitted = _fitText(size);
+    if (fitted == null) return;
     final bounds = Offset.zero & size;
     final shape = Path();
-    if (polygon != null) {
+    if (polygon != null && polygon!.length >= 3) {
       shape.moveTo(
         polygon!.first.dx * size.width,
         polygon!.first.dy * size.height,
@@ -108,53 +139,11 @@ class _TranslationPainter extends CustomPainter {
       ..clipPath(shape)
       ..drawPath(shape, Paint()..color = background);
 
-    final maxTextWidth = size.width * 0.82;
-    final fitted =
-        _fitText(size) ??
-        (TextPainter(
-          text: TextSpan(
-            text: text,
-            style: const TextStyle(fontSize: 3, fontWeight: FontWeight.w600),
-          ),
-          textAlign: TextAlign.center,
-          textDirection: textDirection,
-        )..layout(maxWidth: maxTextWidth));
-    {
-      final offset = Offset(
-        (size.width - fitted.width) / 2,
-        (size.height - fitted.height) / 2,
-      );
-      final fontSize = fitted.text!.style!.fontSize!;
-      final strokePainter = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(
-            foreground: Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeJoin = StrokeJoin.round
-              ..strokeWidth = math.max(1, fontSize * 0.2)
-              ..color = Colors.white,
-            fontSize: fontSize,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        textAlign: TextAlign.center,
-        textDirection: textDirection,
-      )..layout(maxWidth: maxTextWidth);
-      strokePainter.paint(canvas, offset);
-      strokePainter.dispose();
-      fitted
-        ..text = TextSpan(
-          text: text,
-          style: TextStyle(
-            color: const Color(0xff171717),
-            fontSize: fontSize,
-            fontWeight: FontWeight.w600,
-          ),
-        )
-        ..layout(maxWidth: maxTextWidth)
-        ..paint(canvas, offset);
-    }
+    final offset = Offset(
+      (size.width - fitted.width) / 2,
+      (size.height - fitted.height) / 2,
+    );
+    fitted.paint(canvas, offset);
     fitted.dispose();
     canvas.restore();
   }
@@ -162,10 +151,20 @@ class _TranslationPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _TranslationPainter oldDelegate) =>
       oldDelegate.text != text ||
+      oldDelegate.sourceText != sourceText ||
       oldDelegate.background != background ||
+      oldDelegate.sourceInk != sourceInk ||
+      oldDelegate.sourceFontFamily != sourceFontFamily ||
       oldDelegate.textDirection != textDirection ||
       oldDelegate.polygon != polygon;
 }
+
+// Before UX02 OCR created editable visual regions from text detection boxes.
+// They are recognition guides, not user-approved typesetting areas.
+bool isLegacyOcrGuideName(String? name) =>
+    RegExp(r'^OCR\s+\d+$').hasMatch(name?.trim() ?? '');
+
+bool isLegacyOcrGuide(VisualRegion region) => isLegacyOcrGuideName(region.name);
 
 List<Offset>? _regionPolygon(VisualRegion region) {
   if (region.polygon == null) return null;
@@ -304,7 +303,11 @@ Future<({Uint8List bytes, int overflows, int regions})> buildVisualPdf({
       canvas.drawImage(decoded, Offset.zero, Paint());
       final regions = await repository.regionsForAsset(asset.id);
       for (final region in regions) {
+        if (isLegacyOcrGuide(region)) continue;
         final linked = await repository.segmentsForRegion(region.id);
+        final sourceText = linked
+            .map((segment) => segment.sourceText)
+            .join('\n');
         final text = linked
             .map((segment) => segment.draftText)
             .where((text) => text.isNotEmpty)
@@ -314,13 +317,28 @@ Future<({Uint8List bytes, int overflows, int regions})> buildVisualPdf({
           region.width * asset.width,
           region.height * asset.height,
         );
+        final background = _sampleColor(source, region);
         final painter = _TranslationPainter(
           text: text,
-          background: _sampleColor(source, region),
+          sourceText: sourceText,
+          background: background,
+          sourceInk: estimateSourceInk(
+            source,
+            left: region.left,
+            top: region.top,
+            width: region.width,
+            height: region.height,
+            background: background,
+          ),
           textDirection: direction,
           polygon: _regionPolygon(region),
         );
-        if (!painter.fits(size)) overflows++;
+        if (!painter.fits(size)) {
+          overflows++;
+          // Keep the original page untouched rather than hiding content
+          // behind an empty/illegibly small text bubble.
+          continue;
+        }
         canvas.save();
         canvas.translate(region.left * asset.width, region.top * asset.height);
         painter.paint(canvas, size);
@@ -501,7 +519,8 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
   double _imageScale = 1;
   String? _zoomedAssetId;
   final Map<String, Future<List<Segment>>> _linkedSegments = {};
-  final Map<String, Future<Color>> _sampledBackgrounds = {};
+  final Map<String, Future<({Color background, Color foreground})>>
+  _sampledBackgrounds = {};
 
   @override
   void initState() {
@@ -1141,7 +1160,9 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
               _assetId = current.id;
               _reloadRegions(current.id);
             }
-            final compact = MediaQuery.sizeOf(context).width < 600;
+            final compact =
+                widget.compactControls ||
+                MediaQuery.sizeOf(context).width < 600;
             final pageSelector = assets.isEmpty
                 ? Text(strings.noVisualPages)
                 : DropdownButtonFormField<String>(
@@ -1182,6 +1203,20 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                         onPressed: _busy ? null : _import,
                         icon: const Icon(Icons.add_photo_alternate_outlined),
                       ),
+                      if (current != null)
+                        IconButton(
+                          tooltip: _showRegions
+                              ? strings.viewPage
+                              : strings.balloonsAndSegments,
+                          isSelected: _showRegions,
+                          onPressed: () =>
+                              setState(() => _showRegions = !_showRegions),
+                          icon: Icon(
+                            _showRegions
+                                ? Icons.image_outlined
+                                : Icons.forum_outlined,
+                          ),
+                        ),
                       PopupMenuButton<String>(
                         tooltip: strings.visualOptions,
                         onSelected: (action) {
@@ -1318,7 +1353,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                       if (constraints.maxWidth < 760) {
                         return Column(
                           children: [
-                            if (current != null)
+                            if (!compact && current != null)
                               Align(
                                 alignment: Alignment.centerRight,
                                 child: TextButton.icon(
@@ -1377,7 +1412,8 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (MediaQuery.sizeOf(context).width >= 600) ...[
+        if (!widget.compactControls &&
+            MediaQuery.sizeOf(context).width >= 600) ...[
           Text(
             strings.visualContext,
             style: Theme.of(context).textTheme.titleSmall,
@@ -1405,109 +1441,214 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
           builder: (context, constraints) {
             return Column(
               children: [
-                Wrap(
-                  spacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (MediaQuery.sizeOf(context).width < 600)
-                      IconButton(
-                        tooltip: strings.drawRegion,
-                        isSelected: _drawMode,
-                        onPressed: () => setState(() {
-                          _drawMode = !_drawMode;
-                          if (!_drawMode) {
-                            _magneticRequest++;
-                            _magneticLoading = false;
-                          }
-                          _dragStart = null;
-                          _dragCurrent = null;
-                        }),
-                        icon: const Icon(Icons.crop_free),
-                      )
-                    else
-                      FilterChip(
-                        selected: _drawMode,
-                        avatar: const Icon(Icons.crop_free, size: 16),
-                        label: Text(strings.drawRegion),
-                        onSelected: (value) => setState(() {
-                          _drawMode = value;
-                          if (!value) {
-                            _magneticRequest++;
-                            _magneticLoading = false;
-                          }
-                          _dragStart = null;
-                          _dragCurrent = null;
-                        }),
-                      ),
-                    if (_drawMode && MediaQuery.sizeOf(context).width >= 600)
-                      Chip(label: Text(strings.dragOnImage)),
-                    if (_drawMode)
-                      FilterChip(
-                        selected: _freeDraw,
-                        label: Text(strings.freeform),
-                        onSelected: (value) => setState(() {
-                          _freeDraw = value;
-                          if (!value) {
-                            _magneticRequest++;
-                            _magneticEdges = null;
-                            _magneticAssetId = null;
-                            _magneticLoading = false;
-                          }
-                          _drawPoints.clear();
-                        }),
-                      ),
-                    if (_drawMode)
-                      FilterChip(
-                        selected:
-                            _magneticEdges != null &&
-                            _magneticAssetId == asset.id,
-                        label: Text(
-                          _magneticLoading
-                              ? strings.magneticLassoPreparing
-                              : strings.magneticLasso,
+                if (widget.compactControls ||
+                    MediaQuery.sizeOf(context).width < 600)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: strings.drawRegion,
+                          isSelected: _drawMode,
+                          constraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                          icon: const Icon(Icons.crop_free, size: 21),
+                          onPressed: () => setState(() {
+                            _drawMode = !_drawMode;
+                            if (!_drawMode) {
+                              _magneticRequest++;
+                              _magneticLoading = false;
+                            }
+                            _dragStart = null;
+                            _dragCurrent = null;
+                          }),
                         ),
-                        onSelected: _magneticLoading
-                            ? null
-                            : (value) => _setMagneticMode(asset, value),
-                      ),
-                    if (_drawMode && _magneticEdges != null)
-                      Text(strings.magneticLassoHint),
-                    if (showRegionToggle)
-                      IconButton(
-                        tooltip: _showRegions
-                            ? strings.viewPage
-                            : strings.balloonsAndSegments,
-                        isSelected: _showRegions,
-                        onPressed: () =>
-                            setState(() => _showRegions = !_showRegions),
-                        icon: Icon(
-                          _showRegions
-                              ? Icons.image_outlined
-                              : Icons.forum_outlined,
+                        if (_drawMode)
+                          PopupMenuButton<String>(
+                            tooltip: strings.visualOptions,
+                            icon: const Icon(Icons.tune_outlined, size: 21),
+                            onSelected: (value) {
+                              if (value == 'freeform') {
+                                setState(() {
+                                  _freeDraw = !_freeDraw;
+                                  if (!_freeDraw) {
+                                    _magneticRequest++;
+                                    _magneticEdges = null;
+                                    _magneticAssetId = null;
+                                    _magneticLoading = false;
+                                  }
+                                  _drawPoints.clear();
+                                });
+                              } else if (value == 'magnetic' &&
+                                  !_magneticLoading) {
+                                _setMagneticMode(
+                                  asset,
+                                  !(_magneticEdges != null &&
+                                      _magneticAssetId == asset.id),
+                                );
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              CheckedPopupMenuItem<String>(
+                                value: 'freeform',
+                                checked: _freeDraw,
+                                child: Text(strings.freeform),
+                              ),
+                              CheckedPopupMenuItem<String>(
+                                value: 'magnetic',
+                                enabled: !_magneticLoading,
+                                checked:
+                                    _magneticEdges != null &&
+                                    _magneticAssetId == asset.id,
+                                child: Text(strings.magneticLasso),
+                              ),
+                            ],
+                          ),
+                        const Spacer(),
+                        IconButton(
+                          tooltip: strings.zoomOut,
+                          constraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                          onPressed: !_drawMode && _imageScale > 1
+                              ? () => _zoomImage(0.8)
+                              : null,
+                          icon: const Icon(Icons.zoom_out, size: 21),
                         ),
+                        Text(
+                          '${(_imageScale * 100).round()}%',
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                        IconButton(
+                          tooltip: strings.zoomIn,
+                          constraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                          onPressed: !_drawMode && _imageScale < 5
+                              ? () => _zoomImage(1.25)
+                              : null,
+                          icon: const Icon(Icons.zoom_in, size: 21),
+                        ),
+                        IconButton(
+                          tooltip: strings.fitViewer,
+                          constraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                          onPressed: _imageScale == 1 ? null : _resetImageZoom,
+                          icon: const Icon(Icons.fit_screen, size: 21),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (MediaQuery.sizeOf(context).width < 600)
+                        IconButton(
+                          tooltip: strings.drawRegion,
+                          isSelected: _drawMode,
+                          onPressed: () => setState(() {
+                            _drawMode = !_drawMode;
+                            if (!_drawMode) {
+                              _magneticRequest++;
+                              _magneticLoading = false;
+                            }
+                            _dragStart = null;
+                            _dragCurrent = null;
+                          }),
+                          icon: const Icon(Icons.crop_free),
+                        )
+                      else
+                        FilterChip(
+                          selected: _drawMode,
+                          avatar: const Icon(Icons.crop_free, size: 16),
+                          label: Text(strings.drawRegion),
+                          onSelected: (value) => setState(() {
+                            _drawMode = value;
+                            if (!value) {
+                              _magneticRequest++;
+                              _magneticLoading = false;
+                            }
+                            _dragStart = null;
+                            _dragCurrent = null;
+                          }),
+                        ),
+                      if (_drawMode && MediaQuery.sizeOf(context).width >= 600)
+                        Chip(label: Text(strings.dragOnImage)),
+                      if (_drawMode)
+                        FilterChip(
+                          selected: _freeDraw,
+                          label: Text(strings.freeform),
+                          onSelected: (value) => setState(() {
+                            _freeDraw = value;
+                            if (!value) {
+                              _magneticRequest++;
+                              _magneticEdges = null;
+                              _magneticAssetId = null;
+                              _magneticLoading = false;
+                            }
+                            _drawPoints.clear();
+                          }),
+                        ),
+                      if (_drawMode)
+                        FilterChip(
+                          selected:
+                              _magneticEdges != null &&
+                              _magneticAssetId == asset.id,
+                          label: Text(
+                            _magneticLoading
+                                ? strings.magneticLassoPreparing
+                                : strings.magneticLasso,
+                          ),
+                          onSelected: _magneticLoading
+                              ? null
+                              : (value) => _setMagneticMode(asset, value),
+                        ),
+                      if (_drawMode && _magneticEdges != null)
+                        Text(strings.magneticLassoHint),
+                      if (showRegionToggle)
+                        IconButton(
+                          tooltip: _showRegions
+                              ? strings.viewPage
+                              : strings.balloonsAndSegments,
+                          isSelected: _showRegions,
+                          onPressed: () =>
+                              setState(() => _showRegions = !_showRegions),
+                          icon: Icon(
+                            _showRegions
+                                ? Icons.image_outlined
+                                : Icons.forum_outlined,
+                          ),
+                        ),
+                      IconButton(
+                        tooltip: strings.zoomOut,
+                        onPressed: !_drawMode && _imageScale > 1
+                            ? () => _zoomImage(0.8)
+                            : null,
+                        icon: const Icon(Icons.zoom_out),
                       ),
-                    IconButton(
-                      tooltip: strings.zoomOut,
-                      onPressed: !_drawMode && _imageScale > 1
-                          ? () => _zoomImage(0.8)
-                          : null,
-                      icon: const Icon(Icons.zoom_out),
-                    ),
-                    Text('${(_imageScale * 100).round()}%'),
-                    IconButton(
-                      tooltip: strings.zoomIn,
-                      onPressed: !_drawMode && _imageScale < 5
-                          ? () => _zoomImage(1.25)
-                          : null,
-                      icon: const Icon(Icons.zoom_in),
-                    ),
-                    IconButton(
-                      tooltip: strings.fitViewer,
-                      onPressed: _imageScale == 1 ? null : _resetImageZoom,
-                      icon: const Icon(Icons.fit_screen),
-                    ),
-                  ],
-                ),
+                      Text('${(_imageScale * 100).round()}%'),
+                      IconButton(
+                        tooltip: strings.zoomIn,
+                        onPressed: !_drawMode && _imageScale < 5
+                            ? () => _zoomImage(1.25)
+                            : null,
+                        icon: const Icon(Icons.zoom_in),
+                      ),
+                      IconButton(
+                        tooltip: strings.fitViewer,
+                        onPressed: _imageScale == 1 ? null : _resetImageZoom,
+                        icon: const Icon(Icons.fit_screen),
+                      ),
+                    ],
+                  ),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.all(8),
@@ -1519,9 +1660,15 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                         ).colorScheme.surfaceContainerHighest,
                         child: LayoutBuilder(
                           builder: (context, viewport) {
-                            final scale =
-                                math.max(1, viewport.maxWidth) /
-                                math.max(1, asset.width);
+                            // Initially fit the *whole page* inside the
+                            // available panel instead of clipping a giant
+                            // page to a thin strip on phones.
+                            final scale = math.min(
+                              math.max(1, viewport.maxWidth) /
+                                  math.max(1, asset.width),
+                              math.max(1, viewport.maxHeight) /
+                                  math.max(1, asset.height),
+                            );
                             final width = asset.width * scale;
                             final height = asset.height * scale;
                             if (width <= 0 || height <= 0) {
@@ -1532,6 +1679,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                             return InteractiveViewer(
                               transformationController: _imageTransform,
                               constrained: false,
+                              alignment: Alignment.center,
                               panEnabled: !_drawMode,
                               scaleEnabled: !_drawMode,
                               minScale: 1,
@@ -1649,79 +1797,77 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                                               children: [
                                                 for (final region
                                                     in regionSnapshot.data!)
-                                                  Positioned(
-                                                    left: region.left * width,
-                                                    top: region.top * height,
-                                                    width: region.width * width,
-                                                    height:
-                                                        region.height * height,
-                                                    child: IgnorePointer(
-                                                      child:
-                                                          _regionPolygon(
-                                                                region,
-                                                              ) !=
-                                                              null
-                                                          ? CustomPaint(
-                                                              painter: _RegionPainter(
-                                                                _regionPolygon(
+                                                  if (!isLegacyOcrGuide(region))
+                                                    Positioned(
+                                                      left: region.left * width,
+                                                      top: region.top * height,
+                                                      width:
+                                                          region.width * width,
+                                                      height:
+                                                          region.height *
+                                                          height,
+                                                      child: IgnorePointer(
+                                                        child:
+                                                            _regionPolygon(
                                                                   region,
-                                                                )!,
-                                                                _regionId ==
-                                                                        region
-                                                                            .id
-                                                                    ? Colors
-                                                                          .orange
-                                                                    : Colors
-                                                                          .lightBlue,
-                                                              ),
-                                                              child:
-                                                                  _showTranslation
-                                                                  ? _regionTranslation(
-                                                                      region,
-                                                                      asset,
-                                                                    )
-                                                                  : null,
-                                                            )
-                                                          : DecoratedBox(
-                                                              decoration: BoxDecoration(
-                                                                color:
-                                                                    _regionId ==
-                                                                        region
-                                                                            .id
-                                                                    ? Colors
-                                                                          .orange
-                                                                          .withValues(
-                                                                            alpha:
-                                                                                0.20,
-                                                                          )
-                                                                    : Colors
-                                                                          .blue
-                                                                          .withValues(
-                                                                            alpha:
-                                                                                0.14,
-                                                                          ),
-                                                                border: Border.all(
-                                                                  color:
-                                                                      _regionId ==
+                                                                ) !=
+                                                                null
+                                                            ? CustomPaint(
+                                                                painter: _RegionPainter(
+                                                                  _regionPolygon(
+                                                                    region,
+                                                                  )!,
+                                                                  _regionId ==
                                                                           region
                                                                               .id
                                                                       ? Colors
                                                                             .orange
                                                                       : Colors
                                                                             .lightBlue,
-                                                                  width: 2,
                                                                 ),
+                                                                child:
+                                                                    _showTranslation
+                                                                    ? _regionTranslation(
+                                                                        region,
+                                                                        asset,
+                                                                      )
+                                                                    : null,
+                                                              )
+                                                            : DecoratedBox(
+                                                                decoration: BoxDecoration(
+                                                                  color:
+                                                                      _regionId ==
+                                                                          region
+                                                                              .id
+                                                                      ? Colors.orange.withValues(
+                                                                          alpha:
+                                                                              0.20,
+                                                                        )
+                                                                      : Colors.blue.withValues(
+                                                                          alpha:
+                                                                              0.14,
+                                                                        ),
+                                                                  border: Border.all(
+                                                                    color:
+                                                                        _regionId ==
+                                                                            region.id
+                                                                        ? Colors
+                                                                              .orange
+                                                                        : Colors
+                                                                              .lightBlue,
+                                                                    width: 2,
+                                                                  ),
+                                                                ),
+                                                                child:
+                                                                    _showTranslation
+                                                                    ? _regionTranslation(
+                                                                        region,
+                                                                        asset,
+                                                                      )
+                                                                    : null,
                                                               ),
-                                                              child:
-                                                                  _showTranslation
-                                                                  ? _regionTranslation(
-                                                                      region,
-                                                                      asset,
-                                                                    )
-                                                                  : null,
-                                                            ),
+                                                      ),
                                                     ),
-                                                  ),
                                                 if (_freeDraw &&
                                                     _drawPoints.length >= 2)
                                                   Positioned.fill(
@@ -1798,40 +1944,49 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
           if (!snapshot.hasData || snapshot.data!.isEmpty) {
             return const SizedBox.shrink();
           }
-          final text = snapshot.data!
+          final linked = snapshot.data!;
+          final text = linked
               .map((segment) => segment.draftText)
               .where((value) => value.isNotEmpty)
               .join('\n');
           if (text.isEmpty) return const SizedBox.shrink();
-          final background = _sampledBackgrounds.putIfAbsent(
+          final sourceText = linked
+              .map((segment) => segment.sourceText)
+              .join('\n');
+          final palette = _sampledBackgrounds.putIfAbsent(
             '${asset.id}:${region.id}',
-            () => _sampleRegionColor(asset, region),
+            () => _sampleRegionPalette(asset, region),
           );
-          return FutureBuilder<Color>(
-            future: background,
+          return FutureBuilder<({Color background, Color foreground})>(
+            future: palette,
             builder: (context, colorSnapshot) {
               if (colorSnapshot.hasError) {
-                return ColoredBox(
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  child: const Center(child: Icon(Icons.error_outline)),
-                );
+                return const SizedBox.shrink();
               }
-              final color = colorSnapshot.data;
-              if (color == null) return const SizedBox.shrink();
-              return CustomPaint(
-                painter: _TranslationPainter(
-                  text: text,
-                  background: color,
-                  textDirection: Directionality.of(context),
-                  polygon: _regionPolygon(region),
-                ),
+              final colors = colorSnapshot.data;
+              if (colors == null) return const SizedBox.shrink();
+              return LayoutBuilder(
+                builder: (context, limits) {
+                  final painter = _TranslationPainter(
+                    text: text,
+                    sourceText: sourceText,
+                    background: colors.background,
+                    sourceInk: colors.foreground,
+                    textDirection: Directionality.of(context),
+                    polygon: _regionPolygon(region),
+                  );
+                  if (!painter.fits(Size(limits.maxWidth, limits.maxHeight))) {
+                    return const SizedBox.shrink();
+                  }
+                  return CustomPaint(painter: painter);
+                },
               );
             },
           );
         },
       );
 
-  Future<Color> _sampleRegionColor(
+  Future<({Color background, Color foreground})> _sampleRegionPalette(
     MediaAsset asset,
     VisualRegion region,
   ) async {
@@ -1843,7 +1998,18 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
     if (decoded == null) {
       throw FormatException(strings.visualAnalyzeError(asset.originalName));
     }
-    return _sampleColor(decoded, region);
+    final background = _sampleColor(decoded, region);
+    return (
+      background: background,
+      foreground: estimateSourceInk(
+        decoded,
+        left: region.left,
+        top: region.top,
+        width: region.width,
+        height: region.height,
+        background: background,
+      ),
+    );
   }
 
   Widget _regionPanel(MediaAsset? asset) {

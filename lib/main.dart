@@ -16,15 +16,7 @@ Future<void> main() async {
   await AppLogoStore.initialize();
   await AppLocaleStore.initialize();
   if (Platform.isAndroid) {
-    final view = WidgetsBinding.instance.platformDispatcher.views.first;
-    if (shouldLockAndroidPhonePortrait(
-      physicalSize: view.physicalSize,
-      devicePixelRatio: view.devicePixelRatio,
-    )) {
-      await SystemChrome.setPreferredOrientations([
-        DeviceOrientation.portraitUp,
-      ]);
-    }
+    await SystemChrome.setPreferredOrientations(kotobaAndroidOrientations);
   }
   runApp(const ProviderScope(child: KotobaApp()));
 }

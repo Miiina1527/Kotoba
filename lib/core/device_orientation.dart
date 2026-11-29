@@ -1,9 +1,10 @@
-import 'dart:ui';
+import 'package:flutter/services.dart';
 
-bool shouldLockAndroidPhonePortrait({
-  required Size physicalSize,
-  required double devicePixelRatio,
-}) =>
-    devicePixelRatio > 0 &&
-    physicalSize.shortestSide > 0 &&
-    physicalSize.shortestSide / devicePixelRatio < 600;
+/// Kotoba supports both portrait and landscape on Android phones/tablets.
+/// Keep this explicit so a previous portrait lock is cleared at startup.
+const List<DeviceOrientation> kotobaAndroidOrientations = [
+  DeviceOrientation.portraitUp,
+  DeviceOrientation.portraitDown,
+  DeviceOrientation.landscapeLeft,
+  DeviceOrientation.landscapeRight,
+];

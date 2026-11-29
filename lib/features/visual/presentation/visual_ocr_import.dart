@@ -200,8 +200,21 @@ Future<void> extractVisualSegments(
         .add(
           SegmentImportRow(
             source: draft.source.trim(),
-            metadata: {'page': draft.pageIndex + 1},
-            boundingBox: draft.boundingBox,
+            // OCR bounding boxes are observation metadata, not lettering
+            // regions. Auto-creating them used to paint over the original art
+            // and clip translations in narrow boxes. Manual regions remain
+            // available in the visual editor.
+            boundingBox: null,
+            metadata: {
+              'page': draft.pageIndex + 1,
+              if (draft.boundingBox case final box?)
+                'ocr': {
+                  'x': box.x,
+                  'y': box.y,
+                  'width': box.width,
+                  'height': box.height,
+                },
+            },
           ),
         );
   }

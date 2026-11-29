@@ -194,6 +194,36 @@ abstract class AppLocalizations {
   /// **'Tu espacio de traduccion'**
   String get workspaceTitle;
 
+  /// No description provided for @portfolio.
+  ///
+  /// In es, this message translates to:
+  /// **'Mi portafolio'**
+  String get portfolio;
+
+  /// No description provided for @configurePortfolio.
+  ///
+  /// In es, this message translates to:
+  /// **'Configurar enlace del portafolio'**
+  String get configurePortfolio;
+
+  /// No description provided for @portfolioUrl.
+  ///
+  /// In es, this message translates to:
+  /// **'Dirección HTTPS de tu página'**
+  String get portfolioUrl;
+
+  /// No description provided for @portfolioInvalidUrl.
+  ///
+  /// In es, this message translates to:
+  /// **'Introduce una URL válida que empiece por https://.'**
+  String get portfolioInvalidUrl;
+
+  /// No description provided for @portfolioError.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo abrir o guardar el portafolio: {error}'**
+  String portfolioError(String error);
+
   /// No description provided for @offlineDescription.
   ///
   /// In es, this message translates to:
@@ -1106,6 +1136,18 @@ abstract class AppLocalizations {
   /// **'MEMORIA DE TRADUCCIÓN'**
   String get memoryHeading;
 
+  /// No description provided for @showMoreSuggestions.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver todas las sugerencias'**
+  String get showMoreSuggestions;
+
+  /// No description provided for @showFewerSuggestions.
+  ///
+  /// In es, this message translates to:
+  /// **'Mostrar menos sugerencias'**
+  String get showFewerSuggestions;
+
   /// No description provided for @insertSuggestionHint.
   ///
   /// In es, this message translates to:
@@ -1249,6 +1291,30 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'ORIGINAL'**
   String get originalHeading;
+
+  /// No description provided for @moreSegmentActions.
+  ///
+  /// In es, this message translates to:
+  /// **'Más acciones del segmento'**
+  String get moreSegmentActions;
+
+  /// No description provided for @draftPending.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambios pendientes'**
+  String get draftPending;
+
+  /// No description provided for @draftSaved.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardado'**
+  String get draftSaved;
+
+  /// No description provided for @confirmAndNext.
+  ///
+  /// In es, this message translates to:
+  /// **'Confirmar y siguiente'**
+  String get confirmAndNext;
 
   /// No description provided for @saving.
   ///

@@ -308,14 +308,18 @@ void main() {
     expect(characterLinks, hasLength(1));
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('Ignorar segmento').first);
+    await tester.tap(find.byTooltip('Más acciones del segmento').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ignorar segmento').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Todos los estados'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ignorados').last);
     await tester.pumpAndSettle();
     expect(find.text('彼女のSNSを見た'), findsOneWidget);
-    await tester.tap(find.byTooltip('Restaurar segmento').first);
+    await tester.tap(find.byTooltip('Más acciones del segmento').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restaurar segmento').last);
     await tester.pumpAndSettle();
     final firstSegment = await (database.select(
       database.segments,

@@ -59,6 +59,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workspaceTitle => 'Your translation workspace';
 
   @override
+  String get portfolio => 'My portfolio';
+
+  @override
+  String get configurePortfolio => 'Configure portfolio link';
+
+  @override
+  String get portfolioUrl => 'Your website HTTPS address';
+
+  @override
+  String get portfolioInvalidUrl => 'Enter a valid URL starting with https://.';
+
+  @override
+  String portfolioError(String error) {
+    return 'Could not open or save the portfolio: $error';
+  }
+
+  @override
   String get offlineDescription =>
       'Everything is stored on this device, without an account or internet connection.';
 
@@ -577,6 +594,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryHeading => 'TRANSLATION MEMORY';
 
   @override
+  String get showMoreSuggestions => 'Show all suggestions';
+
+  @override
+  String get showFewerSuggestions => 'Show fewer suggestions';
+
+  @override
   String get insertSuggestionHint =>
       'Select a suggestion to insert it at the cursor.';
 
@@ -661,6 +684,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get originalHeading => 'SOURCE';
+
+  @override
+  String get moreSegmentActions => 'More segment actions';
+
+  @override
+  String get draftPending => 'Unsaved changes';
+
+  @override
+  String get draftSaved => 'Saved';
+
+  @override
+  String get confirmAndNext => 'Confirm and next';
 
   @override
   String get saving => 'Saving...';

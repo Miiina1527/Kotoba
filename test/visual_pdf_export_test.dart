@@ -140,7 +140,7 @@ void main() {
           documentId: document,
           fileName: 'rectangle.png',
           bytes: Uint8List.fromList(image.encodePng(rectanglePage)),
-        )        ).singleWhere((asset) => asset.originalName == 'rectangle.png');
+        )).singleWhere((asset) => asset.originalName == 'rectangle.png');
         final rectangleOverlay = await repository.createRegion(
           assetId: rectangleAsset.id,
           left: 0.16,
@@ -188,6 +188,16 @@ void main() {
           List.filled(200, 'largo').join(' '),
         );
         await repository.setSegmentsForRegion(rectangle, [rows.last.id]);
+        // Old OCR guides were mistakenly treated as typesetting regions.
+        final autoGuide = await repository.createRegion(
+          assetId: assets.last.id,
+          left: 0.1,
+          top: 0.1,
+          width: 0.2,
+          height: 0.2,
+          name: 'OCR 77',
+        );
+        await repository.setSegmentsForRegion(autoGuide, [rows.first.id]);
         final overflowing = await buildVisualPdf(
           repository: repository,
           assets: [assets.last],
@@ -195,7 +205,7 @@ void main() {
           strings: AppLocalizationsEn(),
           report: (_) {},
         );
-        expect(overflowing.regions, 1);
+        expect(overflowing.regions, 0);
         expect(overflowing.overflows, 1);
         final untouched = await File(
           await repository.managedPath(assets.last),

@@ -68,10 +68,9 @@ final documentsProvider = StreamProvider.family<List<Document>, String>(
 );
 
 final segmentsProvider = StreamProvider.family<List<Segment>, String>(
-  (ref, documentId) =>
-      ref
-          .watch(segmentRepositoryProvider)
-          .watchByDocument(documentId, includeInactive: true),
+  (ref, documentId) => ref
+      .watch(segmentRepositoryProvider)
+      .watchByDocument(documentId, includeInactive: true),
 );
 
 final lastSegmentOperationProvider =
