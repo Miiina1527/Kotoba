@@ -4,12 +4,18 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-release-${{ github.ref }}
+  group: desktop-release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -17,9 +23,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - name: Check tag matches pubspec version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         shell: bash
         run: |
           version=$(awk '/^version: / { print $2; exit }' pubspec.yaml)
@@ -52,6 +60,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.9'
@@ -87,7 +97,7 @@ jobs:
         if: matrix.platform == 'macos'
         run: |
           mkdir -p dist
-          lipo -verify_arch "${{ matrix.native_arch }}" build/macos/Build/Products/Release/kotoba.app/Contents/MacOS/kotoba
+          lipo build/macos/Build/Products/Release/kotoba.app/Contents/MacOS/kotoba -verify_arch "${{ matrix.native_arch }}"
           ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/kotoba.app "dist/kotoba-macos-${{ matrix.arch }}.zip"
       - uses: actions/upload-artifact@v4
         with:
@@ -102,6 +112,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - uses: actions/download-artifact@v4
         with:
           pattern: kotoba-*
@@ -110,7 +122,7 @@ jobs:
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         shell: bash
         run: |
           options=(--draft --verify-tag --title "$TAG" --generate-notes)
