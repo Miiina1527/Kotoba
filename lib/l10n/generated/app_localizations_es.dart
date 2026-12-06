@@ -38,6 +38,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fromMemory => 'Desde memoria de traducción';
 
   @override
+  String get blankProjectHint => 'Empieza con un documento vacío.';
+
+  @override
+  String get fromVisualHint => 'Importa páginas y revisa el texto extraído.';
+
+  @override
+  String get fromMemoryHint =>
+      'Crea segmentos a partir de una memoria existente.';
+
+  @override
+  String get firstProject => 'Crear mi primer proyecto';
+
+  @override
+  String get about => 'Acerca de';
+
+  @override
   String get logoMenu => 'Logo de la aplicación';
 
   @override
@@ -53,10 +69,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get createBackup => 'Crear respaldo';
 
   @override
-  String get restoreBackup => 'Restaurar biblioteca vacia';
+  String get restoreBackup => 'Restaurar biblioteca vacía';
 
   @override
-  String get workspaceTitle => 'Tu espacio de traduccion';
+  String get workspaceTitle => 'Tu espacio de traducción';
 
   @override
   String get portfolio => 'Mi portafolio';
@@ -78,7 +94,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get offlineDescription =>
-      'Todo se guarda en este dispositivo, sin cuenta ni conexion.';
+      'Todo se guarda en este dispositivo, sin cuenta ni conexión.';
 
   @override
   String get searchProjects => 'Buscar proyectos';
@@ -89,14 +105,14 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get noProjects => 'Todavia no hay proyectos.';
+  String get noProjects => 'Todavía no hay proyectos.';
 
   @override
   String get noResults => 'No hay resultados.';
 
   @override
   String get emptyLibraryHint =>
-      'También puedes importar imágenes, PDF o documentos. Kotoba reconocerá el texto y podrás corregirlo antes de crear los segmentos.';
+      'Crea un proyecto en blanco, desde archivos visuales o desde una memoria de traducción.';
 
   @override
   String get rename => 'Renombrar';
@@ -270,6 +286,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get noSegmentsForFilters => 'No hay segmentos para estos filtros.';
 
   @override
+  String get clearFilters => 'Limpiar filtros';
+
+  @override
+  String get emptyDocumentHint =>
+      'Un segmento es una parte del texto que puedes traducir y revisar por separado.';
+
+  @override
   String get saveDraftsDone => 'Borradores guardados.';
 
   @override
@@ -305,6 +328,13 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get importCompletedUndo =>
       'Importación lista. Usa Deshacer si hace falta.';
+
+  @override
+  String get protectedXliffSummary =>
+      'Se necesita un documento vacío y los mismos idiomas del proyecto. Algunos textos pueden quedar ocultos o no editables. La compatibilidad con memoQ y Wordfast no está certificada. Conserva una copia del archivo original.';
+
+  @override
+  String get showDetails => 'Ver detalles';
 
   @override
   String get protectedXliffWarning =>
@@ -477,6 +507,32 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get showOverlaySwitch => 'Superponer traducciones vinculadas';
+
+  @override
+  String get visualLayoutMode => 'Modo de maquetación';
+
+  @override
+  String get visualLayoutComic => 'Cómic / manga';
+
+  @override
+  String get visualLayoutDocument => 'Documento';
+
+  @override
+  String get visualDocumentHint =>
+      'Usa regiones rectangulares vinculadas o las coordenadas del texto extraído. Revisa cada página: las áreas sin ubicación, superpuestas o demasiado pequeñas conservan el original.';
+
+  @override
+  String visualDocumentStatus(int placed, int overflow, int unplaced) {
+    return 'Documento: $placed áreas listas; $overflow no caben; $unplaced segmentos sin área utilizable.';
+  }
+
+  @override
+  String get visualDocumentMissing =>
+      'La página no está asociada a un documento.';
+
+  @override
+  String get visualDocumentPdfWarning =>
+      'Se exportarán imágenes con las traducciones colocadas en regiones rectangulares vinculadas o coordenadas del texto extraído. Las áreas que no sean utilizables conservarán el original. El PDF no conservará texto seleccionable, enlaces ni la estructura original. El fondo puede tapar dibujos o dejar visible texto original; revisa cada página y no lo uses para ocultar información confidencial.';
 
   @override
   String get drawRegion => 'Dibujar región';
@@ -1390,7 +1446,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String visualPdfOverflow(int count) {
-    return '$count región(es) contienen texto que no cabe y podría quedar recortado. Ajusta las regiones o continúa bajo tu responsabilidad.';
+    return '$count región(es) contienen texto que no cabe. Se conservará el original en esas áreas; ajusta las regiones o guarda el PDF así.';
   }
 
   @override

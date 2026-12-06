@@ -27,8 +27,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kotoba'), findsOneWidget);
-    expect(find.text('Tu espacio de traduccion'), findsOneWidget);
-    expect(find.text('Todavia no hay proyectos.'), findsOneWidget);
+    expect(find.text('Tu espacio de traducción'), findsOneWidget);
+    expect(find.text('Todavía no hay proyectos.'), findsOneWidget);
+    await tester.tap(find.text('Crear mi primer proyecto'));
+    await tester.pumpAndSettle();
+    expect(find.text('Proyecto en blanco'), findsOneWidget);
+    expect(find.text('Desde PDF o archivos visuales'), findsOneWidget);
+    expect(find.text('Desde memoria de traducción'), findsOneWidget);
   });
 
   testWidgets(
@@ -56,6 +61,59 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('biblioteca accesible con texto ampliado y enlace en Acerca de', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          projectsProvider.overrideWith((ref) => Stream.value(<Project>[])),
+        ],
+        child: const KotobaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Crear mi primer proyecto'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Acerca de'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mi portafolio'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tarjetas de proyectos admiten texto ampliado', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final database = KotobaDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await ProjectRepository(database).create(
+      name: 'Proyecto para probar un título largo',
+      sourceLanguage: 'ja',
+      targetLanguage: 'es',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: const KotobaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Proyecto para probar un título largo'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
 
   testWidgets(
     'el selector de idioma añade idiomas personalizados de forma explícita',

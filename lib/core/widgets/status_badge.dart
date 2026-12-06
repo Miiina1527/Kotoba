@@ -21,11 +21,18 @@ class StatusBadge extends StatelessWidget {
         Icons.edit_outlined,
         theme.colorScheme.primary,
       ),
-      SegmentStatus.translated => (Icons.check_circle_outline, Colors.teal),
-      SegmentStatus.reviewed => (Icons.verified_outlined, Colors.green),
+      SegmentStatus.translated => (
+        Icons.check_circle_outline,
+        theme.colorScheme.secondary,
+      ),
+      SegmentStatus.reviewed => (
+        Icons.verified_outlined,
+        theme.colorScheme.tertiary,
+      ),
     };
     return Chip(
       visualDensity: VisualDensity.compact,
+      backgroundColor: color.withValues(alpha: 0.10),
       avatar: Icon(icon, size: 16, color: color),
       label: Text(
         parsed.localizedLabel(AppLocalizations.of(context)!),

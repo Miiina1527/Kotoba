@@ -46,6 +46,12 @@
 | QA-36 | Crear proyecto desde ZIP de manga (216 JPG) | Importa páginas, ejecuta OCR japonés, permite revisar/corregir y crea segmentos al confirmar | FALLA reportada; retest pendiente | [ ] |
 | QA-37 | Importar `付き合ってあげてもいいかな.xlsx` | Selecciona hoja, asigna Japonés como origen, Traducción Final como traducción y mapea propuestas/notas/personajes | FALLA reportada; retest pendiente | [ ] |
 | QA-38 | Editor en Galaxy S24 Ultra | Controles utilizables en vertical/horizontal; teclado y táctil no ocultan la edición | N/A | [ ] |
+| QA-39 | Biblioteca vacía y creación | El botón inicial abre las tres opciones; las descripciones y acciones caben con texto ampliado | [ ] | [ ] |
+| QA-40 | Documento vacío y filtros | Importar y pegar son visibles; limpiar filtros restaura búsqueda, estado y página | [ ] | [ ] |
+| QA-41 | Tarjeta compacta y aviso XLIFF | En pantalla estrecha se edita sin desplazamiento lateral; el resumen y los detalles XLIFF son legibles | [ ] | [ ] |
+| QA-42 | Maquetar documento con texto OCR/PDF | Seleccionar Documento; comparar vista previa y PDF por rango; las traducciones aparecen alineadas sobre el original sin crear globos | [ ] | [ ] |
+| QA-43 | Documento con texto largo o ubicación insegura | Se conserva el original, se informa de omisiones y se puede vincular una región rectangular para ajustar el espacio | [ ] | [ ] |
+| QA-44 | Alternar Cómic/Documento y reiniciar | Cómic conserva su comportamiento; la selección se comparte durante la sesión y vuelve a Cómic tras reiniciar | [ ] | [ ] |
 
 ## Reglas de prueba
 

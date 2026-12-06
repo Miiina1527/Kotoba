@@ -16,13 +16,18 @@
   "blankProject": "Proyecto en blanco",
   "fromVisual": "Desde PDF o archivos visuales",
   "fromMemory": "Desde memoria de traducción",
+  "blankProjectHint": "Empieza con un documento vacío.",
+  "fromVisualHint": "Importa páginas y revisa el texto extraído.",
+  "fromMemoryHint": "Crea segmentos a partir de una memoria existente.",
+  "firstProject": "Crear mi primer proyecto",
+  "about": "Acerca de",
   "logoMenu": "Logo de la aplicación",
   "chooseLogo": "Elegir logo",
   "resetLogo": "Restaurar logo predeterminado",
   "backupMenu": "Respaldos",
   "createBackup": "Crear respaldo",
-  "restoreBackup": "Restaurar biblioteca vacia",
-  "workspaceTitle": "Tu espacio de traduccion",
+  "restoreBackup": "Restaurar biblioteca vacía",
+  "workspaceTitle": "Tu espacio de traducción",
   "portfolio": "Mi portafolio",
   "configurePortfolio": "Configurar enlace del portafolio",
   "portfolioUrl": "Dirección HTTPS de tu página",
@@ -35,7 +40,7 @@
       }
     }
   },
-  "offlineDescription": "Todo se guarda en este dispositivo, sin cuenta ni conexion.",
+  "offlineDescription": "Todo se guarda en este dispositivo, sin cuenta ni conexión.",
   "searchProjects": "Buscar proyectos",
   "libraryError": "No se pudo leer la biblioteca: {error}",
   "@libraryError": {
@@ -45,9 +50,9 @@
       }
     }
   },
-  "noProjects": "Todavia no hay proyectos.",
+  "noProjects": "Todavía no hay proyectos.",
   "noResults": "No hay resultados.",
-  "emptyLibraryHint": "También puedes importar imágenes, PDF o documentos. Kotoba reconocerá el texto y podrás corregirlo antes de crear los segmentos.",
+  "emptyLibraryHint": "Crea un proyecto en blanco, desde archivos visuales o desde una memoria de traducción.",
   "rename": "Renombrar",
   "delete": "Eliminar",
   "updatedAt": "Actualizado: {date}",
@@ -143,6 +148,8 @@
   "undo": "Deshacer",
   "importFile": "Importar un archivo",
   "noSegmentsForFilters": "No hay segmentos para estos filtros.",
+  "clearFilters": "Limpiar filtros",
+  "emptyDocumentHint": "Un segmento es una parte del texto que puedes traducir y revisar por separado.",
   "saveDraftsDone": "Borradores guardados.",
   "saveDraftsError": "No se pudieron guardar los cambios: {error}",
   "@saveDraftsError": {
@@ -174,6 +181,8 @@
   },
   "segmentsMergedUndo": "Segmentos fusionados. Puedes deshacerlo.",
   "importCompletedUndo": "Importación lista. Usa Deshacer si hace falta.",
+  "protectedXliffSummary": "Se necesita un documento vacío y los mismos idiomas del proyecto. Algunos textos pueden quedar ocultos o no editables. La compatibilidad con memoQ y Wordfast no está certificada. Conserva una copia del archivo original.",
+  "showDetails": "Ver detalles",
   "protectedXliffWarning": "Solo se admiten XLIFF 2.0 con códigos ph, pc, mrk y pares sc/ec dentro de un segmento, o XLIFF 1.2 sin segmentación con g, x, ph, mrk, it y pares bpt/ept y bx/ex con rid. El subflujo sub se conserva sin editar dentro de ph, bpt, ept o it: puede contener texto traducible que no aparecerá en el editor. Al confirmar o exportar cambios se comprueba que el contenido de mrk protegido o no traducible coincida con el original; se permite conservar sin cambios un destino anterior distinto. No se admiten restricciones de reordenamiento. Se requiere un documento vacío y los idiomas exactos del proyecto. Otros códigos se rechazan. Las variantes de memoQ y Wordfast no están certificadas. El original se conserva para exportarlo; guarda también una copia.",
   "chooseFile": "Elegir archivo",
   "chooseXliff": "Elegir XLIFF 1.2 o 2.0",
@@ -303,6 +312,20 @@
   "showLinkedTranslations": "Superponer traducciones",
   "hideLinkedTranslations": "Ocultar traducciones",
   "showOverlaySwitch": "Superponer traducciones vinculadas",
+  "visualLayoutMode": "Modo de maquetación",
+  "visualLayoutComic": "Cómic / manga",
+  "visualLayoutDocument": "Documento",
+  "visualDocumentHint": "Usa regiones rectangulares vinculadas o las coordenadas del texto extraído. Revisa cada página: las áreas sin ubicación, superpuestas o demasiado pequeñas conservan el original.",
+  "visualDocumentStatus": "Documento: {placed} áreas listas; {overflow} no caben; {unplaced} segmentos sin área utilizable.",
+  "@visualDocumentStatus": {
+    "placeholders": {
+      "placed": {"type": "int"},
+      "overflow": {"type": "int"},
+      "unplaced": {"type": "int"}
+    }
+  },
+  "visualDocumentMissing": "La página no está asociada a un documento.",
+  "visualDocumentPdfWarning": "Se exportarán imágenes con las traducciones colocadas en regiones rectangulares vinculadas o coordenadas del texto extraído. Las áreas que no sean utilizables conservarán el original. El PDF no conservará texto seleccionable, enlaces ni la estructura original. El fondo puede tapar dibujos o dejar visible texto original; revisa cada página y no lo uses para ocultar información confidencial.",
   "drawRegion": "Dibujar región",
   "dragOnImage": "Arrastra sobre la imagen",
   "freeform": "Forma libre",
@@ -980,7 +1003,7 @@
   "noPagesToExport": "No hay páginas para exportar.",
   "reviewExport": "Revisa la exportación",
   "visualPdfNoTranslations": "No se encontró ninguna traducción vinculada. El PDF contendrá únicamente las páginas originales.",
-  "visualPdfOverflow": "{count} región(es) contienen texto que no cabe y podría quedar recortado. Ajusta las regiones o continúa bajo tu responsabilidad.",
+  "visualPdfOverflow": "{count} región(es) contienen texto que no cabe. Se conservará el original en esas áreas; ajusta las regiones o guarda el PDF así.",
   "@visualPdfOverflow": {
     "placeholders": {
       "count": {

@@ -63,6 +63,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
   }
 
   String _segmentSearch = '';
+  final TextEditingController _searchController = TextEditingController();
   String _statusFilter = 'all';
   final Map<String, String> _pageFiltersByDocument = {};
   bool _focusedMode = false;
@@ -78,6 +79,21 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
   int _editorDockFlex = 6;
   _DockUtility _leftDockUtility = _DockUtility.proposals;
   _DockUtility _rightDockUtility = _DockUtility.notes;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearFilters(String documentId) {
+    _searchController.clear();
+    setState(() {
+      _segmentSearch = '';
+      _statusFilter = 'all';
+      _pageFiltersByDocument.remove(documentId);
+    });
+  }
 
   void _focusSegment(String segmentId) {
     if (_focusedSegmentId == segmentId) return;
@@ -391,7 +407,20 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(strings.importProtectedXliff),
-        content: Text(strings.protectedXliffWarning),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(strings.protectedXliffSummary),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(strings.showDetails),
+                children: [Text(strings.protectedXliffWarning)],
+              ),
+            ],
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -1624,6 +1653,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                   Expanded(
                     flex: 3,
                     child: TextField(
+                      controller: _searchController,
                       onChanged: (value) =>
                           setState(() => _segmentSearch = value),
                       decoration: InputDecoration(
@@ -1638,6 +1668,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                   Expanded(
                     flex: 2,
                     child: DropdownButtonFormField<String>(
+                      key: ValueKey('mobile-status-$_statusFilter'),
                       initialValue: _statusFilter,
                       isExpanded: true,
                       decoration: InputDecoration(
@@ -1885,6 +1916,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                                 SizedBox(
                                   width: 260,
                                   child: TextField(
+                                    controller: _searchController,
                                     onChanged: (value) =>
                                         setState(() => _segmentSearch = value),
                                     decoration: InputDecoration(
@@ -1897,6 +1929,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                                 SizedBox(
                                   width: 180,
                                   child: DropdownButtonFormField<String>(
+                                    key: ValueKey('desktop-status-$_statusFilter'),
                                     initialValue: _statusFilter,
                                     isExpanded: true,
                                     decoration: InputDecoration(
@@ -2001,25 +2034,66 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                 Expanded(
                   child: segments.isEmpty
                       ? Center(
-                          child: Column(
+                          child: SingleChildScrollView(
+                            child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const Icon(Icons.edit_note_outlined, size: 48),
                               const SizedBox(height: 8),
                               Text(strings.emptyDocument),
                               const SizedBox(height: 8),
-                              _importMenuButton(
-                                documentId: documentId,
-                                sourceLanguage: sourceLanguage,
-                                targetLanguage: targetLanguage,
-                                disabled: document.taggedXliff != null,
-                                label: strings.importFile,
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 24),
+                                child: Text(
+                                  strings.emptyDocumentHint,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  _importMenuButton(
+                                    documentId: documentId,
+                                    sourceLanguage: sourceLanguage,
+                                    targetLanguage: targetLanguage,
+                                    disabled: document.taggedXliff != null,
+                                    label: strings.importFile,
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: document.taggedXliff != null
+                                        ? null
+                                        : () => _addSegments(documentId),
+                                    icon: const Icon(Icons.paste_outlined),
+                                    label: Text(strings.pasteText),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
+                          ),
                         )
                       : visible.isEmpty
-                      ? Center(child: Text(strings.noSegmentsForFilters))
+                      ? Center(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(strings.noSegmentsForFilters),
+                                if (_segmentSearch.isNotEmpty ||
+                                    _statusFilter != 'all' ||
+                                    selectedPage != 'all')
+                                  TextButton.icon(
+                                    onPressed: () => _clearFilters(documentId),
+                                    icon: const Icon(Icons.filter_alt_off_outlined),
+                                    label: Text(strings.clearFilters),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        )
                       : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                           itemCount: shown.length,

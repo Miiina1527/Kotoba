@@ -13,6 +13,224 @@ import 'package:kotoba/features/resources/data/translation_memory_repository.dar
 import 'package:kotoba/l10n/generated/app_localizations.dart';
 
 void main() {
+  testWidgets('el documento vacío permite pegar texto y limpiar filtros', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final database = KotobaDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final projectId = await ProjectRepository(database).create(
+      name: 'Primer proyecto',
+      sourceLanguage: 'en',
+      targetLanguage: 'es',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: MaterialApp(
+          locale: const Locale('es'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ProjectWorkspacePage(projectId: projectId),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Un segmento es'), findsOneWidget);
+    await tester.tap(find.text('Pegar texto'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Hello world');
+    await tester.tap(find.widgetWithText(FilledButton, 'Añadir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hello world'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Buscar en el documento'));
+    await tester.pumpAndSettle();
+    final search = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.hintText == 'Buscar en el documento',
+    );
+    await tester.enterText(search, 'no existe');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mobile-status-all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Revisado').last);
+    await tester.pumpAndSettle();
+    expect(find.text('No hay segmentos para estos filtros.'), findsOneWidget);
+    await tester.tap(find.text('Limpiar filtros'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hello world'), findsOneWidget);
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    expect(find.byKey(const ValueKey('mobile-status-all')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('el aviso XLIFF resume riesgos y conserva los detalles', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final database = KotobaDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final projectId = await ProjectRepository(
+      database,
+    ).create(name: 'XLIFF', sourceLanguage: 'en', targetLanguage: 'es');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: MaterialApp(
+          locale: const Locale('es'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ProjectWorkspacePage(projectId: projectId),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mobile-editor-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importar XLIFF protegido'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Conserva una copia'), findsOneWidget);
+    expect(find.textContaining('Solo se admiten XLIFF'), findsNothing);
+    await tester.tap(find.text('Ver detalles'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Solo se admiten XLIFF'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('limpiar filtros también restablece la página del documento', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final database = KotobaDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final projectId = await ProjectRepository(database).create(
+      name: 'Páginas',
+      sourceLanguage: 'en',
+      targetLanguage: 'es',
+    );
+    final document = await database.select(database.documents).getSingle();
+    await SegmentRepository(database).addSegments(document.id, ['Página uno', 'Página dos']);
+    await database.customStatement(
+      'UPDATE segments SET metadata = ? WHERE source_text = ?',
+      ['{"page":"1"}', 'Página uno'],
+    );
+    await database.customStatement(
+      'UPDATE segments SET metadata = ? WHERE source_text = ?',
+      ['{"page":"2"}', 'Página dos'],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: MaterialApp(
+          locale: const Locale('es'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ProjectWorkspacePage(projectId: projectId),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.byIcon(Icons.folder_open_outlined),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Todas las páginas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Página 2').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.byIcon(Icons.edit_note_outlined),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Página uno'), findsNothing);
+    expect(find.text('Página dos'), findsOneWidget);
+    await tester.tap(find.byTooltip('Buscar en el documento'));
+    await tester.pumpAndSettle();
+    final search = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.hintText == 'Buscar en el documento',
+    );
+    await tester.enterText(search, 'no existe');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Limpiar filtros'));
+    await tester.pumpAndSettle();
+    expect(find.text('Página uno'), findsOneWidget);
+    await tester.drag(find.byType(SegmentEditorCard).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(find.text('Página dos'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('la vista compacta se adapta a un teléfono estrecho', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final database = KotobaDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final projectId = await ProjectRepository(
+      database,
+    ).create(name: 'Móvil', sourceLanguage: 'en', targetLanguage: 'es');
+    final document = await database.select(database.documents).getSingle();
+    await SegmentRepository(database).addSegments(document.id, ['Hello world']);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: MaterialApp(
+          locale: const Locale('es'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ProjectWorkspacePage(projectId: projectId),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mobile-editor-actions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cambiar a vista compacta'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hello world'), findsOneWidget);
+    expect(find.text('Confirmar'), findsOneWidget);
+    final field = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.decoration?.labelText == 'Traducción',
+    );
+    await tester.enterText(field, 'Hola mundo');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(
+      (await database.select(database.segments).getSingle()).draftText,
+      'Hola mundo',
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('sugerencias muestran traducción y recurso de origen', (
     tester,
   ) async {

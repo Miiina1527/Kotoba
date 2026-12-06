@@ -152,25 +152,30 @@ class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.note_add_outlined),
-              title: Text(strings.blankProject),
-              onTap: () => Navigator.pop(context, 'blank'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.document_scanner_outlined),
-              title: Text(strings.fromVisual),
-              onTap: () => Navigator.pop(context, 'visual'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.menu_book_outlined),
-              title: Text(strings.fromMemory),
-              onTap: () => Navigator.pop(context, 'memory'),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.note_add_outlined),
+                title: Text(strings.blankProject),
+                subtitle: Text(strings.blankProjectHint),
+                onTap: () => Navigator.pop(context, 'blank'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.document_scanner_outlined),
+                title: Text(strings.fromVisual),
+                subtitle: Text(strings.fromVisualHint),
+                onTap: () => Navigator.pop(context, 'visual'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(strings.fromMemory),
+                subtitle: Text(strings.fromMemoryHint),
+                onTap: () => Navigator.pop(context, 'memory'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -636,13 +641,30 @@ class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
             ],
           ),
           PopupMenuButton<String>(
-            tooltip: strings.logoMenu,
-            icon: const Icon(Icons.branding_watermark_outlined),
+            tooltip: strings.about,
+            icon: const Icon(Icons.info_outline),
             onSelected: (action) {
               if (action == 'choose') _selectLogo();
               if (action == 'reset') _resetLogo();
+              if (action == 'portfolio') _openPortfolio();
+              if (action == 'configurePortfolio') _configurePortfolioUrl();
             },
             itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'portfolio',
+                child: ListTile(
+                  leading: const Icon(Icons.open_in_new),
+                  title: Text(strings.portfolio),
+                ),
+              ),
+              if (_builtInPortfolioUrl.isEmpty)
+                PopupMenuItem(
+                  value: 'configurePortfolio',
+                  child: ListTile(
+                    leading: const Icon(Icons.link),
+                    title: Text(strings.configurePortfolio),
+                  ),
+                ),
               PopupMenuItem(
                 value: 'choose',
                 child: ListTile(
@@ -705,48 +727,45 @@ class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
             constraints: const BoxConstraints(maxWidth: 1200),
             child: Padding(
               padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    strings.workspaceTitle,
-                    style: theme.textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        strings.offlineDescription,
-                        style: theme.textTheme.bodyMedium,
+              child: LayoutBuilder(
+                builder: (context, constraints) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: constraints.maxHeight > 160
+                            ? constraints.maxHeight - 160
+                            : constraints.maxHeight / 2,
                       ),
-                      TextButton.icon(
-                        key: const ValueKey('portfolio-link'),
-                        onPressed: _openPortfolio,
-                        icon: const Icon(Icons.open_in_new, size: 19),
-                        label: Text(strings.portfolio),
-                      ),
-                      if (_builtInPortfolioUrl.isEmpty)
-                        IconButton(
-                          tooltip: strings.configurePortfolio,
-                          onPressed: _configurePortfolioUrl,
-                          icon: const Icon(Icons.link, size: 20),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              strings.workspaceTitle,
+                              style: theme.textTheme.headlineMedium,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              strings.offlineDescription,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                            const SizedBox(height: 20),
+                            TextField(
+                              onChanged: (value) => setState(
+                                () => _search = value.toLowerCase().trim(),
+                              ),
+                              decoration: InputDecoration(
+                                prefixIcon: const Icon(Icons.search),
+                                labelText: strings.searchProjects,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    onChanged: (value) =>
-                        setState(() => _search = value.toLowerCase().trim()),
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      labelText: strings.searchProjects,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(
+                    Expanded(
                     child: projects.when(
                       loading: () =>
                           const Center(child: CircularProgressIndicator()),
@@ -764,9 +783,10 @@ class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.library_books_outlined,
                                     size: 50,
+                                    color: theme.colorScheme.primary,
                                   ),
                                   const SizedBox(height: 12),
                                   Text(
@@ -782,6 +802,12 @@ class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
                                         strings.emptyLibraryHint,
                                         textAlign: TextAlign.center,
                                       ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    FilledButton.icon(
+                                      onPressed: _chooseCreation,
+                                      icon: const Icon(Icons.add),
+                                      label: Text(strings.firstProject),
                                     ),
                                   ],
                                 ],
@@ -803,7 +829,11 @@ class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
                                     crossAxisCount: columns,
                                     crossAxisSpacing: 12,
                                     mainAxisSpacing: 12,
-                                    mainAxisExtent: 190,
+                                    mainAxisExtent: 190 *
+                                        (MediaQuery.textScalerOf(context)
+                                                .scale(16) /
+                                            16)
+                                            .clamp(1.0, double.infinity),
                                   ),
                               itemBuilder: (context, index) {
                                 final project = filtered[index];
@@ -880,6 +910,7 @@ class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
                     ),
                   ),
                 ],
+                ),
               ),
             ),
           ),

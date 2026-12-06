@@ -16,3 +16,4 @@ coverage/
 android/.gradle/
 android/local.properties
 windows/flutter/ephemeral/
+/RELEASE_LOCAL.md

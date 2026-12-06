@@ -38,6 +38,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fromMemory => 'From translation memory';
 
   @override
+  String get blankProjectHint => 'Start with an empty document.';
+
+  @override
+  String get fromVisualHint => 'Import pages and review the extracted text.';
+
+  @override
+  String get fromMemoryHint => 'Create segments from an existing memory.';
+
+  @override
+  String get firstProject => 'Create my first project';
+
+  @override
+  String get about => 'About';
+
+  @override
   String get logoMenu => 'Application logo';
 
   @override
@@ -95,7 +110,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get emptyLibraryHint =>
-      'You can also import images, PDFs, or documents. Kotoba will recognize the text so you can correct it before creating segments.';
+      'Create a blank project, start with visual files, or use a translation memory.';
 
   @override
   String get rename => 'Rename';
@@ -269,6 +284,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noSegmentsForFilters => 'No segments match these filters.';
 
   @override
+  String get clearFilters => 'Clear filters';
+
+  @override
+  String get emptyDocumentHint =>
+      'A segment is a piece of text you can translate and review separately.';
+
+  @override
   String get saveDraftsDone => 'Drafts saved.';
 
   @override
@@ -303,6 +325,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importCompletedUndo => 'Import complete. Undo if needed.';
+
+  @override
+  String get protectedXliffSummary =>
+      'An empty document and matching project languages are required. Some text may be hidden or uneditable. Compatibility with memoQ and Wordfast is not certified. Keep a copy of the original file.';
+
+  @override
+  String get showDetails => 'Show details';
 
   @override
   String get protectedXliffWarning =>
@@ -474,6 +503,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get showOverlaySwitch => 'Overlay linked translations';
+
+  @override
+  String get visualLayoutMode => 'Layout mode';
+
+  @override
+  String get visualLayoutComic => 'Comics / manga';
+
+  @override
+  String get visualLayoutDocument => 'Document';
+
+  @override
+  String get visualDocumentHint =>
+      'Uses linked rectangular regions or extracted text coordinates. Review each page: areas without usable positions, overlapping areas, and areas that are too small retain the original.';
+
+  @override
+  String visualDocumentStatus(int placed, int overflow, int unplaced) {
+    return 'Document: $placed areas ready; $overflow do not fit; $unplaced segments have no usable area.';
+  }
+
+  @override
+  String get visualDocumentMissing =>
+      'The page is not associated with a document.';
+
+  @override
+  String get visualDocumentPdfWarning =>
+      'Pages will be exported as images with translations in linked rectangular regions or extracted text coordinates. Unusable areas retain the original. The PDF will not preserve selectable text, links, or its original structure. The background may cover artwork or leave source text visible; review every page and do not use this to hide confidential information.';
 
   @override
   String get drawRegion => 'Draw region';
@@ -1381,7 +1436,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String visualPdfOverflow(int count) {
-    return '$count region(s) contain text that does not fit and may be clipped. Adjust the regions or continue at your own risk.';
+    return '$count region(s) contain text that does not fit. The original will be retained in those areas; adjust them or save the PDF as it is.';
   }
 
   @override

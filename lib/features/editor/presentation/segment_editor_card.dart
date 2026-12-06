@@ -410,17 +410,22 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (_saving && _saveError == null)
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: color,
-                  ),
-                )
-              else
-                Icon(icon, size: 17, color: color),
+              AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
+                child: _saving && _saveError == null
+                    ? SizedBox(
+                        key: const ValueKey('saving'),
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: color,
+                        ),
+                      )
+                    : Icon(icon, key: ValueKey(icon), size: 17, color: color),
+              ),
               if (!compact) ...[
                 const SizedBox(width: 5),
                 Text(
@@ -937,7 +942,6 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
 
   @override
   Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final status = SegmentStatus.parse(widget.segment.status);
     final language = ref
@@ -945,7 +949,22 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
         .value
         ?.targetLanguage;
     final spellCheck = _spellCheckFor(language);
-    if (widget.compact) return _compactCard(theme, status, spellCheck);
+    if (widget.compact) {
+      return LayoutBuilder(
+        builder: (context, constraints) => constraints.maxWidth < 480
+            ? _fullCard(theme, status, spellCheck)
+            : _compactCard(theme, status, spellCheck),
+      );
+    }
+    return _fullCard(theme, status, spellCheck);
+  }
+
+  Widget _fullCard(
+    ThemeData theme,
+    SegmentStatus status,
+    SpellCheckConfiguration? spellCheck,
+  ) {
+    final strings = AppLocalizations.of(context)!;
     return Opacity(
       opacity: widget.segment.isActive ? 1 : 0.58,
       child: Card(

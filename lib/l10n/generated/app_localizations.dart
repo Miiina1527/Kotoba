@@ -152,6 +152,36 @@ abstract class AppLocalizations {
   /// **'Desde memoria de traducción'**
   String get fromMemory;
 
+  /// No description provided for @blankProjectHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Empieza con un documento vacío.'**
+  String get blankProjectHint;
+
+  /// No description provided for @fromVisualHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Importa páginas y revisa el texto extraído.'**
+  String get fromVisualHint;
+
+  /// No description provided for @fromMemoryHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Crea segmentos a partir de una memoria existente.'**
+  String get fromMemoryHint;
+
+  /// No description provided for @firstProject.
+  ///
+  /// In es, this message translates to:
+  /// **'Crear mi primer proyecto'**
+  String get firstProject;
+
+  /// No description provided for @about.
+  ///
+  /// In es, this message translates to:
+  /// **'Acerca de'**
+  String get about;
+
   /// No description provided for @logoMenu.
   ///
   /// In es, this message translates to:
@@ -185,13 +215,13 @@ abstract class AppLocalizations {
   /// No description provided for @restoreBackup.
   ///
   /// In es, this message translates to:
-  /// **'Restaurar biblioteca vacia'**
+  /// **'Restaurar biblioteca vacía'**
   String get restoreBackup;
 
   /// No description provided for @workspaceTitle.
   ///
   /// In es, this message translates to:
-  /// **'Tu espacio de traduccion'**
+  /// **'Tu espacio de traducción'**
   String get workspaceTitle;
 
   /// No description provided for @portfolio.
@@ -227,7 +257,7 @@ abstract class AppLocalizations {
   /// No description provided for @offlineDescription.
   ///
   /// In es, this message translates to:
-  /// **'Todo se guarda en este dispositivo, sin cuenta ni conexion.'**
+  /// **'Todo se guarda en este dispositivo, sin cuenta ni conexión.'**
   String get offlineDescription;
 
   /// No description provided for @searchProjects.
@@ -245,7 +275,7 @@ abstract class AppLocalizations {
   /// No description provided for @noProjects.
   ///
   /// In es, this message translates to:
-  /// **'Todavia no hay proyectos.'**
+  /// **'Todavía no hay proyectos.'**
   String get noProjects;
 
   /// No description provided for @noResults.
@@ -257,7 +287,7 @@ abstract class AppLocalizations {
   /// No description provided for @emptyLibraryHint.
   ///
   /// In es, this message translates to:
-  /// **'También puedes importar imágenes, PDF o documentos. Kotoba reconocerá el texto y podrás corregirlo antes de crear los segmentos.'**
+  /// **'Crea un proyecto en blanco, desde archivos visuales o desde una memoria de traducción.'**
   String get emptyLibraryHint;
 
   /// No description provided for @rename.
@@ -578,6 +608,18 @@ abstract class AppLocalizations {
   /// **'No hay segmentos para estos filtros.'**
   String get noSegmentsForFilters;
 
+  /// No description provided for @clearFilters.
+  ///
+  /// In es, this message translates to:
+  /// **'Limpiar filtros'**
+  String get clearFilters;
+
+  /// No description provided for @emptyDocumentHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Un segmento es una parte del texto que puedes traducir y revisar por separado.'**
+  String get emptyDocumentHint;
+
   /// No description provided for @saveDraftsDone.
   ///
   /// In es, this message translates to:
@@ -637,6 +679,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Importación lista. Usa Deshacer si hace falta.'**
   String get importCompletedUndo;
+
+  /// No description provided for @protectedXliffSummary.
+  ///
+  /// In es, this message translates to:
+  /// **'Se necesita un documento vacío y los mismos idiomas del proyecto. Algunos textos pueden quedar ocultos o no editables. La compatibilidad con memoQ y Wordfast no está certificada. Conserva una copia del archivo original.'**
+  String get protectedXliffSummary;
+
+  /// No description provided for @showDetails.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver detalles'**
+  String get showDetails;
 
   /// No description provided for @protectedXliffWarning.
   ///
@@ -931,6 +985,48 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Superponer traducciones vinculadas'**
   String get showOverlaySwitch;
+
+  /// No description provided for @visualLayoutMode.
+  ///
+  /// In es, this message translates to:
+  /// **'Modo de maquetación'**
+  String get visualLayoutMode;
+
+  /// No description provided for @visualLayoutComic.
+  ///
+  /// In es, this message translates to:
+  /// **'Cómic / manga'**
+  String get visualLayoutComic;
+
+  /// No description provided for @visualLayoutDocument.
+  ///
+  /// In es, this message translates to:
+  /// **'Documento'**
+  String get visualLayoutDocument;
+
+  /// No description provided for @visualDocumentHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Usa regiones rectangulares vinculadas o las coordenadas del texto extraído. Revisa cada página: las áreas sin ubicación, superpuestas o demasiado pequeñas conservan el original.'**
+  String get visualDocumentHint;
+
+  /// No description provided for @visualDocumentStatus.
+  ///
+  /// In es, this message translates to:
+  /// **'Documento: {placed} áreas listas; {overflow} no caben; {unplaced} segmentos sin área utilizable.'**
+  String visualDocumentStatus(int placed, int overflow, int unplaced);
+
+  /// No description provided for @visualDocumentMissing.
+  ///
+  /// In es, this message translates to:
+  /// **'La página no está asociada a un documento.'**
+  String get visualDocumentMissing;
+
+  /// No description provided for @visualDocumentPdfWarning.
+  ///
+  /// In es, this message translates to:
+  /// **'Se exportarán imágenes con las traducciones colocadas en regiones rectangulares vinculadas o coordenadas del texto extraído. Las áreas que no sean utilizables conservarán el original. El PDF no conservará texto seleccionable, enlaces ni la estructura original. El fondo puede tapar dibujos o dejar visible texto original; revisa cada página y no lo uses para ocultar información confidencial.'**
+  String get visualDocumentPdfWarning;
 
   /// No description provided for @drawRegion.
   ///
@@ -2453,7 +2549,7 @@ abstract class AppLocalizations {
   /// No description provided for @visualPdfOverflow.
   ///
   /// In es, this message translates to:
-  /// **'{count} región(es) contienen texto que no cabe y podría quedar recortado. Ajusta las regiones o continúa bajo tu responsabilidad.'**
+  /// **'{count} región(es) contienen texto que no cabe. Se conservará el original en esas áreas; ajusta las regiones o guarda el PDF así.'**
   String visualPdfOverflow(int count);
 
   /// No description provided for @saveAnyway.

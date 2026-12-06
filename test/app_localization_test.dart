@@ -138,7 +138,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Tu espacio de traduccion'), findsOneWidget);
+    expect(find.text('Tu espacio de traducción'), findsOneWidget);
     await tester.tap(find.byTooltip('Idioma de la interfaz'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
@@ -159,7 +159,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Español'));
     await tester.pumpAndSettle();
-    expect(find.text('Tu espacio de traduccion'), findsOneWidget);
+    expect(find.text('Tu espacio de traducción'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

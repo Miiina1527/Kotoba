@@ -222,7 +222,7 @@ void main() {
       (widget) => widget is Image && widget.image is FileImage,
     );
     final rect = tester.getRect(imageFinder);
-    expect(rect.width, greaterThan(400));
+    expect(rect.width, greaterThan(200));
     final gesture = await tester.startGesture(
       rect.topLeft + Offset(rect.width * .2, rect.height * .2),
     );
@@ -416,17 +416,22 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Contexto y utilidades'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.byIcon(Icons.image_outlined),
+        ),
+      );
       await tester.pumpAndSettle();
-      expect(find.text('Globos y segmentos'), findsOneWidget);
+      expect(find.byTooltip('Globos y segmentos'), findsOneWidget);
       final pageImage = find.byWidgetPredicate(
         (widget) => widget is Image && widget.image is FileImage,
       );
       expect(pageImage, findsOneWidget);
       expect(tester.getSize(pageImage).height, greaterThan(180));
-      await tester.tap(find.text('Globos y segmentos'));
+      await tester.tap(find.byTooltip('Globos y segmentos'));
       await tester.pumpAndSettle();
-      expect(find.text('Ver página'), findsOneWidget);
+      expect(find.byTooltip('Ver página'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));
     },

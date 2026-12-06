@@ -12,6 +12,7 @@ import 'package:kotoba/core/providers/providers.dart';
 import 'package:kotoba/features/editor/data/segment_repository.dart';
 import 'package:kotoba/features/projects/data/project_repository.dart';
 import 'package:kotoba/features/visual/data/visual_asset_repository.dart';
+import 'package:kotoba/features/visual/domain/document_layout.dart';
 import 'package:kotoba/features/visual/presentation/visual_context_dialog.dart';
 import 'package:kotoba/l10n/generated/app_localizations.dart';
 import 'package:kotoba/l10n/generated/app_localizations_en.dart';
@@ -22,6 +23,397 @@ void main() {
     Pdfrx.cacheDirectoryPath = Directory.systemTemp.path;
     await pdfrxFlutterInitialize();
   });
+
+  testWidgets('documento usa coordenadas seguras y conserva áreas omitidas', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final db = KotobaDatabase(NativeDatabase.memory());
+      final directory = await Directory.systemTemp.createTemp(
+        'kotoba-document-',
+      );
+      try {
+        final project = await ProjectRepository(
+          db,
+        ).create(name: 'Documento', sourceLanguage: 'en', targetLanguage: 'es');
+        final document = (await db.select(db.documents).getSingle()).id;
+        final repository = VisualAssetRepository(
+          db,
+          supportDirectory: () async => directory,
+        );
+        final original = image.Image(width: 500, height: 500);
+        image.fill(original, color: image.ColorRgb8(255, 255, 255));
+        image.fillRect(
+          original,
+          x1: 200,
+          y1: 70,
+          x2: 205,
+          y2: 75,
+          color: image.ColorRgb8(0, 0, 0),
+        );
+        image.fillRect(
+          original,
+          x1: 200,
+          y1: 150,
+          x2: 205,
+          y2: 155,
+          color: image.ColorRgb8(0, 0, 0),
+        );
+        final asset = (await repository.importFile(
+          projectId: project,
+          documentId: document,
+          fileName: 'page.png',
+          bytes: Uint8List.fromList(image.encodePng(original)),
+        )).single;
+        final segments = SegmentRepository(db);
+        await segments.importSegments(document, [
+          const SegmentImportRow(
+            source: 'Hello',
+            translation: 'Hola',
+            metadata: {
+              'page': 1,
+              'ocr': {'x': 20, 'y': 40, 'width': 200, 'height': 40},
+            },
+          ),
+          SegmentImportRow(
+            source: 'Long',
+            translation: List.filled(100, 'traducción').join(' '),
+            metadata: const {
+              'page': 1,
+              'ocr': {'x': 20, 'y': 120, 'width': 200, 'height': 40},
+            },
+          ),
+          const SegmentImportRow(
+            source: 'Overlap one',
+            translation: 'Primero',
+            metadata: {
+              'page': 1,
+              'ocr': {'x': 20, 'y': 200, 'width': 200, 'height': 40},
+            },
+          ),
+          const SegmentImportRow(
+            source: 'Overlap two',
+            translation: 'Segundo',
+            metadata: {
+              'page': 1,
+              'ocr': {'x': 50, 'y': 210, 'width': 200, 'height': 40},
+            },
+          ),
+          const SegmentImportRow(
+            source: 'No position',
+            translation: 'Sin posición',
+            metadata: {'page': 1},
+          ),
+          const SegmentImportRow(
+            source: 'Other page',
+            translation: 'Otra página',
+            metadata: {
+              'page': 2,
+              'ocr': {'x': 20, 'y': 40, 'width': 200, 'height': 40},
+            },
+          ),
+        ], provenance: 'visual:pdf-text-or-ocr');
+        Future<({Uint8List bytes, int overflows, int regions, int unplaced})>
+        export() => buildVisualPdf(
+          repository: repository,
+          assets: [asset],
+          direction: TextDirection.ltr,
+          strings: AppLocalizationsEn(),
+          report: (_) {},
+          mode: VisualLayoutMode.document,
+        );
+        final result = await export();
+        expect(result.regions, 1);
+        expect(result.overflows, 1);
+        expect(result.unplaced, 3);
+        final pdf = await PdfDocument.openData(result.bytes);
+        try {
+          final rendered = (await pdf.pages.single.render())!;
+          try {
+            final changed = (72 * 500 + 202) * 4;
+            final preserved = (152 * 500 + 202) * 4;
+            expect(rendered.pixels.sublist(changed, changed + 3), [
+              255,
+              255,
+              255,
+            ]);
+            expect(rendered.pixels.sublist(preserved, preserved + 3), [
+              0,
+              0,
+              0,
+            ]);
+          } finally {
+            rendered.dispose();
+          }
+        } finally {
+          await pdf.dispose();
+        }
+        final rows = await db.select(db.segments).get();
+        final manual = await repository.createRegion(
+          assetId: asset.id,
+          left: 0.5,
+          top: 0.6,
+          width: 0.4,
+          height: 0.15,
+        );
+        await repository.setSegmentsForRegion(manual, [
+          rows.firstWhere((segment) => segment.sourceText == 'No position').id,
+        ]);
+        final withManual = await export();
+        expect(withManual.regions, 2);
+        expect(withManual.overflows, 1);
+        expect(withManual.unplaced, 2);
+        await repository.setSegmentsForRegion(manual, []);
+        final conflicting = await repository.createRegion(
+          assetId: asset.id,
+          left: 0.1,
+          top: 0.25,
+          width: 0.3,
+          height: 0.1,
+        );
+        final noPosition = rows.firstWhere(
+          (segment) => segment.sourceText == 'No position',
+        );
+        await repository.setSegmentsForRegion(conflicting, [noPosition.id]);
+        final withConflict = await export();
+        expect(withConflict.regions, 1);
+        expect(withConflict.overflows, 0);
+        expect(withConflict.unplaced, 4);
+        await repository.deleteRegion(conflicting);
+        await repository.setSegmentsForRegion(manual, [noPosition.id]);
+        original.setPixelRgb(0, 0, 230, 230, 230);
+        final nextPage = (await repository.importFile(
+          projectId: project,
+          documentId: document,
+          fileName: 'page-2.png',
+          bytes: Uint8List.fromList(image.encodePng(original)),
+        )).singleWhere((page) => page.originalName == 'page-2.png');
+        final moved = await repository.createRegion(
+          assetId: nextPage.id,
+          left: 0.5,
+          top: 0.6,
+          width: 0.4,
+          height: 0.15,
+        );
+        await repository.setSegmentsForRegion(moved, [
+          rows.firstWhere((segment) => segment.sourceText == 'Hello').id,
+        ]);
+        final firstPage = await export();
+        expect(firstPage.regions, 1);
+        final secondPage = await buildVisualPdf(
+          repository: repository,
+          assets: [nextPage],
+          direction: TextDirection.ltr,
+          strings: AppLocalizationsEn(),
+          report: (_) {},
+          mode: VisualLayoutMode.document,
+        );
+        expect(secondPage.regions, 2);
+        expect(secondPage.unplaced, 0);
+        original.setPixelRgb(0, 0, 220, 220, 220);
+        final lastPage = (await repository.importFile(
+          projectId: project,
+          documentId: document,
+          fileName: 'page-3.png',
+          bytes: Uint8List.fromList(image.encodePng(original)),
+        )).singleWhere((page) => page.originalName == 'page-3.png');
+        await segments.importSegments(document, const [
+          SegmentImportRow(
+            source: 'Outside',
+            translation: 'Fuera',
+            metadata: {
+              'page': 3,
+              'ocr': {'x': -1, 'y': 0, 'width': 20, 'height': 20},
+            },
+          ),
+        ], provenance: 'visual:pdf-text-or-ocr');
+        final unplacedOnly = await buildVisualPdf(
+          repository: repository,
+          assets: [lastPage],
+          direction: TextDirection.ltr,
+          strings: AppLocalizationsEn(),
+          report: (_) {},
+          mode: VisualLayoutMode.document,
+        );
+        expect(unplacedOnly.regions, 0);
+        expect(unplacedOnly.unplaced, 1);
+      } finally {
+        await db.close();
+        await directory.delete(recursive: true);
+      }
+    });
+  });
+
+  for (final language in ['es', 'en']) {
+    testWidgets('modo documento se previsualiza y exporta en $language', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 820);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = KotobaDatabase(NativeDatabase.memory());
+      final directory = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('kotoba-document-preview-'),
+      ))!;
+      addTearDown(() async {
+        await db.close();
+        await directory.delete(recursive: true);
+      });
+      final project = await ProjectRepository(
+        db,
+      ).create(name: 'Documento', sourceLanguage: 'en', targetLanguage: 'es');
+      final document = (await db.select(db.documents).getSingle()).id;
+      final repository = VisualAssetRepository(
+        db,
+        supportDirectory: () async => directory,
+      );
+      final original = image.Image(width: 500, height: 500);
+      image.fill(original, color: image.ColorRgb8(255, 255, 255));
+      await tester.runAsync(
+        () => repository.importFile(
+          projectId: project,
+          documentId: document,
+          fileName: 'page.png',
+          bytes: Uint8List.fromList(image.encodePng(original)),
+        ),
+      );
+      await SegmentRepository(db).importSegments(document, const [
+        SegmentImportRow(
+          source: 'Hello',
+          translation: 'Hola',
+          metadata: {
+            'page': 1,
+            'ocr': {'x': 20, 'y': 40, 'width': 200, 'height': 40},
+          },
+        ),
+        SegmentImportRow(
+          source: 'Invalid position',
+          translation: 'Posición inválida',
+          metadata: {
+            'page': 1,
+            'ocr': {'x': -1, 'y': 40, 'width': 200, 'height': 40},
+          },
+        ),
+      ], provenance: 'visual:pdf-text-or-ocr');
+      final segments = await db.select(db.segments).get();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            visualAssetRepositoryProvider.overrideWithValue(repository),
+          ],
+          child: MaterialApp(
+            locale: Locale(language),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: VisualContextDialog(
+                projectId: project,
+                documentId: document,
+                segments: segments,
+                embedded: true,
+                compactControls: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('visual-layout-mode')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is CheckedPopupMenuItem<VisualLayoutMode> &&
+              widget.value == VisualLayoutMode.document,
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (
+        var attempt = 0;
+        attempt < 20 &&
+            find
+                .byKey(const ValueKey('document-layout-overlay'))
+                .evaluate()
+                .isEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+      expect(
+        find.byKey(const ValueKey('document-layout-overlay')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          language == 'es'
+              ? '1 segmentos sin área utilizable'
+              : '1 segments have no usable area',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byTooltip(
+          language == 'es' ? 'Opciones visuales' : 'Visual options',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text(
+          language == 'es' ? 'Exportar PDF visual' : 'Export visual PDF',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          language == 'es'
+              ? 'coordenadas del texto extraído'
+              : 'extracted text coordinates',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.text(language == 'es' ? 'Preparar PDF' : 'Prepare PDF'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(language == 'es' ? 'Continuar' : 'Continue'));
+      for (var attempt = 0; attempt < 50; attempt++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump(const Duration(milliseconds: 30));
+        if (find
+            .text(language == 'es' ? 'Revisa la exportación' : 'Review export')
+            .evaluate()
+            .isNotEmpty) {
+          break;
+        }
+      }
+      expect(
+        find.text(language == 'es' ? 'Revisa la exportación' : 'Review export'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          language == 'es'
+              ? '1 segmentos sin área utilizable'
+              : '1 segments have no usable area',
+        ),
+        findsWidgets,
+      );
+      await tester.tap(
+        find.text(language == 'es' ? 'Cancelar' : 'Cancel').last,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 
   testWidgets('exporta páginas ordenadas y superpone regiones vinculadas', (
     tester,

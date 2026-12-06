@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,9 +22,23 @@ import 'visual_import_localization.dart';
 import '../data/visual_asset_repository.dart';
 import '../data/visual_problem.dart';
 import '../domain/magnetic_lasso.dart';
+import '../domain/document_layout.dart';
 import '../domain/visual_text_appearance.dart';
 import 'visual_ocr_import.dart';
 import 'visual_polygon_editor.dart';
+
+class _LayoutModeNotifier extends ValueNotifier<VisualLayoutMode> {
+  _LayoutModeNotifier() : super(VisualLayoutMode.comic);
+
+  void invalidate() => notifyListeners();
+}
+
+final _layoutModeProvider =
+    Provider.family<_LayoutModeNotifier, String>((ref, documentId) {
+      final mode = _LayoutModeNotifier();
+      ref.onDispose(mode.dispose);
+      return mode;
+    });
 
 class VisualContextDialog extends ConsumerStatefulWidget {
   const VisualContextDialog({
@@ -59,6 +74,7 @@ class _TranslationPainter extends CustomPainter {
     this.sourceInk,
     this.sourceFontFamily,
     this.polygon,
+    this.document = false,
   });
 
   final String text;
@@ -68,6 +84,7 @@ class _TranslationPainter extends CustomPainter {
   final String? sourceFontFamily;
   final TextDirection textDirection;
   final List<Offset>? polygon;
+  final bool document;
 
   Color get _ink => usesSameWritingSystem(sourceText, text) && sourceInk != null
       ? sourceInk!
@@ -79,9 +96,11 @@ class _TranslationPainter extends CustomPainter {
     // Never cover original text with a background when the translation could
     // only be shown at an unreadable size. OCR boxes often have this problem.
     if (size.width < 24 || size.height < 16) return null;
-    final maxFontSize = math.min(size.width * 0.18, size.height * 0.24);
-    final maxTextWidth = size.width * 0.88;
-    final maxTextHeight = size.height * 0.84;
+    final maxFontSize = document
+        ? math.min(size.width * 0.25, size.height * 0.85)
+        : math.min(size.width * 0.18, size.height * 0.24);
+    final maxTextWidth = size.width * (document ? 0.96 : 0.88);
+    final maxTextHeight = size.height * (document ? 0.96 : 0.84);
     for (var fontSize = maxFontSize; fontSize >= 6.5; fontSize -= 0.5) {
       final candidate = TextPainter(
         text: TextSpan(
@@ -90,10 +109,10 @@ class _TranslationPainter extends CustomPainter {
             fontSize: fontSize,
             fontFamily: _fontFamily,
             color: _ink,
-            fontWeight: FontWeight.w600,
+            fontWeight: document ? FontWeight.normal : FontWeight.w600,
           ),
         ),
-        textAlign: TextAlign.center,
+        textAlign: document ? TextAlign.start : TextAlign.center,
         textDirection: textDirection,
       )..layout(maxWidth: maxTextWidth);
       if (candidate.height <= maxTextHeight &&
@@ -139,10 +158,17 @@ class _TranslationPainter extends CustomPainter {
       ..clipPath(shape)
       ..drawPath(shape, Paint()..color = background);
 
-    final offset = Offset(
-      (size.width - fitted.width) / 2,
-      (size.height - fitted.height) / 2,
-    );
+    final offset = document
+        ? Offset(
+            textDirection == TextDirection.rtl
+                ? size.width * 0.98 - fitted.width
+                : size.width * 0.02,
+            size.height * 0.02,
+          )
+        : Offset(
+            (size.width - fitted.width) / 2,
+            (size.height - fitted.height) / 2,
+          );
     fitted.paint(canvas, offset);
     fitted.dispose();
     canvas.restore();
@@ -156,7 +182,8 @@ class _TranslationPainter extends CustomPainter {
       oldDelegate.sourceInk != sourceInk ||
       oldDelegate.sourceFontFamily != sourceFontFamily ||
       oldDelegate.textDirection != textDirection ||
-      oldDelegate.polygon != polygon;
+      oldDelegate.polygon != polygon ||
+      oldDelegate.document != document;
 }
 
 // Before UX02 OCR created editable visual regions from text detection boxes.
@@ -193,11 +220,18 @@ List<Offset>? _regionPolygon(VisualRegion region) {
 }
 
 Color _sampleColor(image.Image decoded, VisualRegion region) {
-  final left = (region.left * decoded.width).floor();
-  final top = (region.top * decoded.height).floor();
-  final width = math.max(1, (region.width * decoded.width).round());
-  final height = math.max(1, (region.height * decoded.height).round());
-  final polygon = _regionPolygon(region);
+  return _sampleBounds(
+    decoded,
+    Rect.fromLTWH(region.left, region.top, region.width, region.height),
+    polygon: _regionPolygon(region),
+  );
+}
+
+Color _sampleBounds(image.Image decoded, Rect bounds, {List<Offset>? polygon}) {
+  final left = (bounds.left * decoded.width).floor();
+  final top = (bounds.top * decoded.height).floor();
+  final width = math.max(1, (bounds.width * decoded.width).round());
+  final height = math.max(1, (bounds.height * decoded.height).round());
   final reds = <int>[];
   final greens = <int>[];
   final blues = <int>[];
@@ -260,13 +294,103 @@ bool _containsPoint(List<Offset> polygon, Offset point) {
   return contains;
 }
 
+class _PreparedDocumentBlock {
+  const _PreparedDocumentBlock(this.bounds, this.painter);
+
+  final Rect bounds;
+  final _TranslationPainter painter;
+}
+
+class _PreparedDocumentPage {
+  const _PreparedDocumentPage(this.blocks, this.unplaced, this.overflows);
+
+  final List<_PreparedDocumentBlock> blocks;
+  final Set<String> unplaced;
+  final int overflows;
+
+  void paint(Canvas canvas) {
+    for (final block in blocks) {
+      canvas.save();
+      canvas.translate(block.bounds.left, block.bounds.top);
+      block.painter.paint(canvas, block.bounds.size);
+      canvas.restore();
+    }
+  }
+}
+
+Future<_PreparedDocumentPage> _prepareDocumentPage({
+  required VisualAssetRepository repository,
+  required MediaAsset asset,
+  required List<Segment> segments,
+  required image.Image source,
+  required TextDirection direction,
+}) async {
+  final plan = await planDocumentLayout(repository, asset, segments);
+  final prepared = <_PreparedDocumentBlock>[];
+  var overflows = 0;
+  for (final block in plan.blocks) {
+    final bounds = block.bounds;
+    final normalized = Rect.fromLTWH(
+      bounds.left / asset.width,
+      bounds.top / asset.height,
+      bounds.width / asset.width,
+      bounds.height / asset.height,
+    );
+    final background = _sampleBounds(source, normalized);
+    final painter = _TranslationPainter(
+      text: block.segments.map((segment) => segment.draftText).join('\n'),
+      sourceText: block.segments
+          .map((segment) => segment.sourceText)
+          .join('\n'),
+      background: background,
+      sourceInk: estimateSourceInk(
+        source,
+        left: normalized.left,
+        top: normalized.top,
+        width: normalized.width,
+        height: normalized.height,
+        background: background,
+      ),
+      textDirection: direction,
+      document: true,
+    );
+    if (!painter.fits(bounds.size)) {
+      overflows++;
+      continue;
+    }
+    prepared.add(_PreparedDocumentBlock(bounds, painter));
+  }
+  return _PreparedDocumentPage(prepared, plan.unplaced, overflows);
+}
+
+class _DocumentPagePainter extends CustomPainter {
+  const _DocumentPagePainter(this.page, this.asset);
+
+  final _PreparedDocumentPage page;
+  final MediaAsset asset;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / asset.width, size.height / asset.height);
+    page.paint(canvas);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _DocumentPagePainter oldDelegate) =>
+      oldDelegate.page != page || oldDelegate.asset != asset;
+}
+
 @visibleForTesting
-Future<({Uint8List bytes, int overflows, int regions})> buildVisualPdf({
+Future<({Uint8List bytes, int overflows, int regions, int unplaced})>
+buildVisualPdf({
   required VisualAssetRepository repository,
   required List<MediaAsset> assets,
   required TextDirection direction,
   required AppLocalizations strings,
   required void Function(ImportProgress) report,
+  VisualLayoutMode mode = VisualLayoutMode.comic,
 }) async {
   if (assets.isEmpty) throw StateError(strings.noPagesToExport);
   final totalPixels = assets.fold<int>(
@@ -281,6 +405,8 @@ Future<({Uint8List bytes, int overflows, int regions})> buildVisualPdf({
   var overflows = 0;
   var renderedRegions = 0;
   var imageBytes = 0;
+  final unplaced = <String>{};
+  final segmentsByDocument = <String, List<Segment>>{};
   for (var index = 0; index < assets.length; index++) {
     final asset = assets[index];
     report(ImportProgress(strings.preparingVisualPdf, index, assets.length));
@@ -301,49 +427,74 @@ Future<({Uint8List bytes, int overflows, int regions})> buildVisualPdf({
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
       canvas.drawImage(decoded, Offset.zero, Paint());
-      final regions = await repository.regionsForAsset(asset.id);
-      for (final region in regions) {
-        if (isLegacyOcrGuide(region)) continue;
-        final linked = await repository.segmentsForRegion(region.id);
-        final sourceText = linked
-            .map((segment) => segment.sourceText)
-            .join('\n');
-        final text = linked
-            .map((segment) => segment.draftText)
-            .where((text) => text.isNotEmpty)
-            .join('\n');
-        if (text.isEmpty) continue;
-        final size = Size(
-          region.width * asset.width,
-          region.height * asset.height,
-        );
-        final background = _sampleColor(source, region);
-        final painter = _TranslationPainter(
-          text: text,
-          sourceText: sourceText,
-          background: background,
-          sourceInk: estimateSourceInk(
-            source,
-            left: region.left,
-            top: region.top,
-            width: region.width,
-            height: region.height,
-            background: background,
-          ),
-          textDirection: direction,
-          polygon: _regionPolygon(region),
-        );
-        if (!painter.fits(size)) {
-          overflows++;
-          // Keep the original page untouched rather than hiding content
-          // behind an empty/illegibly small text bubble.
-          continue;
+      if (mode == VisualLayoutMode.document) {
+        final documentId = asset.documentId;
+        if (documentId == null) {
+          throw StateError(strings.visualDocumentMissing);
         }
-        canvas.save();
-        canvas.translate(region.left * asset.width, region.top * asset.height);
-        painter.paint(canvas, size);
-        canvas.restore();
-        renderedRegions++;
+        final segments = segmentsByDocument[documentId] ??=
+            await (repository.db.select(
+              repository.db.segments,
+            )..where((segment) => segment.documentId.equals(documentId))).get();
+        final page = await _prepareDocumentPage(
+          repository: repository,
+          asset: asset,
+          segments: segments,
+          source: source,
+          direction: direction,
+        );
+        page.paint(canvas);
+        renderedRegions += page.blocks.length;
+        overflows += page.overflows;
+        unplaced.addAll(page.unplaced);
+      } else {
+        final regions = await repository.regionsForAsset(asset.id);
+        for (final region in regions) {
+          if (isLegacyOcrGuide(region)) continue;
+          final linked = await repository.segmentsForRegion(region.id);
+          final sourceText = linked
+              .map((segment) => segment.sourceText)
+              .join('\n');
+          final text = linked
+              .map((segment) => segment.draftText)
+              .where((text) => text.isNotEmpty)
+              .join('\n');
+          if (text.isEmpty) continue;
+          final size = Size(
+            region.width * asset.width,
+            region.height * asset.height,
+          );
+          final background = _sampleColor(source, region);
+          final painter = _TranslationPainter(
+            text: text,
+            sourceText: sourceText,
+            background: background,
+            sourceInk: estimateSourceInk(
+              source,
+              left: region.left,
+              top: region.top,
+              width: region.width,
+              height: region.height,
+              background: background,
+            ),
+            textDirection: direction,
+            polygon: _regionPolygon(region),
+          );
+          if (!painter.fits(size)) {
+            overflows++;
+            // Keep the original page untouched rather than hiding content
+            // behind an empty/illegibly small text bubble.
+            continue;
+          }
+          canvas.save();
+          canvas.translate(
+            region.left * asset.width,
+            region.top * asset.height,
+          );
+          painter.paint(canvas, size);
+          canvas.restore();
+          renderedRegions++;
+        }
       }
       picture = recorder.endRecording();
       rendered = await picture.toImage(asset.width, asset.height);
@@ -378,6 +529,7 @@ Future<({Uint8List bytes, int overflows, int regions})> buildVisualPdf({
     bytes: await output.save(),
     overflows: overflows,
     regions: renderedRegions,
+    unplaced: unplaced.length,
   );
 }
 
@@ -498,6 +650,8 @@ class _RegionPainter extends CustomPainter {
 }
 
 class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
+  late final _LayoutModeNotifier _layoutMode;
+  final Map<String, Future<_PreparedDocumentPage>> _documentPages = {};
   late Future<List<MediaAsset>> _assets;
   Future<List<VisualRegion>>? _regions;
   String? _assetId;
@@ -525,7 +679,13 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
   @override
   void initState() {
     super.initState();
+    _layoutMode = ref.read(_layoutModeProvider(widget.documentId));
+    _layoutMode.addListener(_onLayoutChanged);
     _reloadAssets();
+  }
+
+  void _onLayoutChanged() {
+    if (mounted) setState(() => _documentPages.clear());
   }
 
   void _reloadAssets({String? chooseId}) {
@@ -539,6 +699,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
   }
 
   void _reloadRegions(String assetId) {
+    _documentPages.clear();
     if (_magneticAssetId != assetId) {
       _magneticEdges = null;
       _magneticAssetId = null;
@@ -567,6 +728,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
 
   @override
   void dispose() {
+    _layoutMode.removeListener(_onLayoutChanged);
     _imageTransform.dispose();
     super.dispose();
   }
@@ -574,6 +736,9 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
   @override
   void didUpdateWidget(covariant VisualContextDialog oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!listEquals(oldWidget.segments, widget.segments)) {
+      _documentPages.clear();
+    }
     if (widget.focusedSegmentId != oldWidget.focusedSegmentId) {
       unawaited(_syncFocusedRegion());
     }
@@ -619,6 +784,31 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
         () =>
             ref.read(visualAssetRepositoryProvider).segmentsForRegion(regionId),
       );
+
+  Future<_PreparedDocumentPage> _documentPage(MediaAsset asset) {
+    final direction = Directionality.of(context);
+    final strings = AppLocalizations.of(context)!;
+    return _documentPages.putIfAbsent('${asset.id}:$direction', () async {
+      final repository = ref.read(visualAssetRepositoryProvider);
+      final bytes = await File(
+        await repository.managedPath(asset),
+      ).readAsBytes();
+      final decoded = image.decodeImage(bytes);
+      if (decoded == null) {
+        throw FormatException(strings.visualAnalyzeError(asset.originalName));
+      }
+      if (decoded.width != asset.width || decoded.height != asset.height) {
+        throw StateError(strings.visualDimensionsChanged(asset.originalName));
+      }
+      return _prepareDocumentPage(
+        repository: repository,
+        asset: asset,
+        segments: widget.segments,
+        source: decoded,
+        direction: direction,
+      );
+    });
+  }
 
   Future<void> _import() async {
     if (_busy) return;
@@ -704,11 +894,16 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
   Future<void> _exportVisualPdf() async {
     if (_busy) return;
     final strings = AppLocalizations.of(context)!;
+    final mode = _layoutMode.value;
     final approved = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(strings.exportVisualPdf),
-        content: Text(strings.visualPdfWarning),
+        content: Text(
+          mode == VisualLayoutMode.document
+              ? strings.visualDocumentPdfWarning
+              : strings.visualPdfWarning,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -743,16 +938,23 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
           direction: direction,
           strings: strings,
           report: report,
+          mode: mode,
         ),
       );
       if (!mounted) return;
-      if (result.overflows > 0 || result.regions == 0) {
+      if (result.overflows > 0 || result.unplaced > 0 || result.regions == 0) {
         final proceed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
             title: Text(strings.reviewExport),
             content: Text(
-              result.regions == 0
+              mode == VisualLayoutMode.document
+                  ? strings.visualDocumentStatus(
+                      result.regions,
+                      result.overflows,
+                      result.unplaced,
+                    )
+                  : result.regions == 0
                   ? strings.visualPdfNoTranslations
                   : strings.visualPdfOverflow(result.overflows),
             ),
@@ -835,12 +1037,14 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
     if (accepted != true || !mounted) return;
     try {
       await ref.read(visualAssetRepositoryProvider).deleteAsset(asset);
+      if (!mounted) return;
       setState(() {
         _assetId = null;
         _regionId = null;
         _regions = null;
         _reloadAssets();
       });
+      _layoutMode.invalidate();
     } catch (error) {
       if (mounted) _message(strings.deleteVisualPageError('$error'));
     }
@@ -1036,7 +1240,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
     try {
       await repository.setSegmentsForRegion(region.id, result);
       _linkedSegments.remove(region.id);
-      if (mounted) setState(() {});
+      if (mounted) _layoutMode.invalidate();
     } catch (error) {
       if (mounted) _message(localizeVisualError(strings, error));
     }
@@ -1050,6 +1254,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
         if (_regionId == region.id) _regionId = null;
         if (_assetId != null) _reloadRegions(_assetId!);
       });
+      _layoutMode.invalidate();
     } catch (error) {
       if (mounted) {
         _message(localizeVisualError(AppLocalizations.of(context)!, error));
@@ -1093,10 +1298,12 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
       setState(() {
         _regionId = region.id;
         _sampledBackgrounds.remove('${asset.id}:${region.id}');
+        _documentPages.clear();
         _regions = ref
             .read(visualAssetRepositoryProvider)
             .regionsForAsset(asset.id);
       });
+      _layoutMode.invalidate();
       _message(strings.contourUpdated);
     } catch (error) {
       if (mounted) {
@@ -1123,7 +1330,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
           .read(visualAssetRepositoryProvider)
           .setSegmentsForRegion(region.id, reordered);
       _linkedSegments.remove(region.id);
-      if (mounted) setState(() {});
+      if (mounted) _layoutMode.invalidate();
     } catch (error) {
       if (mounted) {
         _message(localizeVisualError(AppLocalizations.of(context)!, error));
@@ -1133,6 +1340,33 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
 
   void _message(String text) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Widget _layoutSelector() {
+    final strings = AppLocalizations.of(context)!;
+    return PopupMenuButton<VisualLayoutMode>(
+      key: const ValueKey('visual-layout-mode'),
+      tooltip: strings.visualLayoutMode,
+      icon: const Icon(Icons.text_format),
+      onSelected: (mode) {
+        if (mode == VisualLayoutMode.document) {
+          setState(() => _showTranslation = true);
+        }
+        _layoutMode.value = mode;
+      },
+      itemBuilder: (_) => [
+        CheckedPopupMenuItem(
+          value: VisualLayoutMode.comic,
+          checked: _layoutMode.value == VisualLayoutMode.comic,
+          child: Text(strings.visualLayoutComic),
+        ),
+        CheckedPopupMenuItem(
+          value: VisualLayoutMode.document,
+          checked: _layoutMode.value == VisualLayoutMode.document,
+          child: Text(strings.visualLayoutDocument),
+        ),
+      ],
+    );
   }
 
   @override
@@ -1198,6 +1432,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                   Row(
                     children: [
                       Expanded(child: pageSelector),
+                      _layoutSelector(),
                       IconButton(
                         tooltip: strings.addFiles,
                         onPressed: _busy ? null : _import,
@@ -1273,6 +1508,12 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                                 MediaQuery.sizeOf(context).width - 100,
                               ),
                         child: pageSelector,
+                      ),
+                      _layoutSelector(),
+                      Text(
+                        _layoutMode.value == VisualLayoutMode.document
+                            ? strings.visualLayoutDocument
+                            : strings.visualLayoutComic,
                       ),
                       FilledButton.icon(
                         onPressed: _busy ? null : _import,
@@ -1649,6 +1890,49 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                       ),
                     ],
                   ),
+                if (_layoutMode.value == VisualLayoutMode.document &&
+                    _showTranslation)
+                  FutureBuilder<_PreparedDocumentPage>(
+                    future: _documentPage(asset),
+                    builder: (context, snapshot) => Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            snapshot.hasError
+                                ? strings.regionsLoadError('${snapshot.error}')
+                                : snapshot.hasData
+                                ? strings.visualDocumentStatus(
+                                    snapshot.data!.blocks.length,
+                                    snapshot.data!.overflows,
+                                    snapshot.data!.unplaced.length,
+                                  )
+                                : strings.preparingOperation,
+                            key: const ValueKey('document-layout-status'),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: strings.visualLayoutMode,
+                          icon: const Icon(Icons.info_outline),
+                          onPressed: () => showDialog<void>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: Text(strings.visualLayoutDocument),
+                              content: SingleChildScrollView(
+                                child: Text(strings.visualDocumentHint),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: Text(strings.close),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.all(8),
@@ -1777,6 +2061,30 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                                                   ),
                                                 ),
                                       ),
+                                      if (_showTranslation &&
+                                          _layoutMode.value ==
+                                              VisualLayoutMode.document)
+                                        IgnorePointer(
+                                          child:
+                                              FutureBuilder<
+                                                _PreparedDocumentPage
+                                              >(
+                                                future: _documentPage(asset),
+                                                builder: (context, snapshot) =>
+                                                    snapshot.hasData
+                                                    ? CustomPaint(
+                                                        key: const ValueKey(
+                                                          'document-layout-overlay',
+                                                        ),
+                                                        painter:
+                                                            _DocumentPagePainter(
+                                                              snapshot.data!,
+                                                              asset,
+                                                            ),
+                                                      )
+                                                    : const SizedBox.shrink(),
+                                              ),
+                                        ),
                                       if (_regions != null)
                                         FutureBuilder<List<VisualRegion>>(
                                           future: _regions,
@@ -1826,7 +2134,9 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                                                                             .lightBlue,
                                                                 ),
                                                                 child:
-                                                                    _showTranslation
+                                                                    _showTranslation &&
+                                                                        _layoutMode.value ==
+                                                                            VisualLayoutMode.comic
                                                                     ? _regionTranslation(
                                                                         region,
                                                                         asset,
@@ -1859,7 +2169,9 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                                                                   ),
                                                                 ),
                                                                 child:
-                                                                    _showTranslation
+                                                                    _showTranslation &&
+                                                                        _layoutMode.value ==
+                                                                            VisualLayoutMode.comic
                                                                     ? _regionTranslation(
                                                                         region,
                                                                         asset,

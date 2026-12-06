@@ -9,6 +9,11 @@
   "blankProject": "Blank project",
   "fromVisual": "From PDF or visual files",
   "fromMemory": "From translation memory",
+  "blankProjectHint": "Start with an empty document.",
+  "fromVisualHint": "Import pages and review the extracted text.",
+  "fromMemoryHint": "Create segments from an existing memory.",
+  "firstProject": "Create my first project",
+  "about": "About",
   "logoMenu": "Application logo",
   "chooseLogo": "Choose logo",
   "resetLogo": "Restore default logo",
@@ -33,7 +38,7 @@
   "libraryError": "Could not read the library: {error}",
   "noProjects": "There are no projects yet.",
   "noResults": "No results found.",
-  "emptyLibraryHint": "You can also import images, PDFs, or documents. Kotoba will recognize the text so you can correct it before creating segments.",
+  "emptyLibraryHint": "Create a blank project, start with visual files, or use a translation memory.",
   "rename": "Rename",
   "delete": "Delete",
   "updatedAt": "Updated: {date}",
@@ -122,6 +127,8 @@
   "undo": "Undo",
   "importFile": "Import a file",
   "noSegmentsForFilters": "No segments match these filters.",
+  "clearFilters": "Clear filters",
+  "emptyDocumentHint": "A segment is a piece of text you can translate and review separately.",
   "saveDraftsDone": "Drafts saved.",
   "saveDraftsError": "Could not save changes: {error}",
   "@saveDraftsError": {
@@ -153,6 +160,8 @@
   },
   "segmentsMergedUndo": "Segments merged. You can undo this.",
   "importCompletedUndo": "Import complete. Undo if needed.",
+  "protectedXliffSummary": "An empty document and matching project languages are required. Some text may be hidden or uneditable. Compatibility with memoQ and Wordfast is not certified. Keep a copy of the original file.",
+  "showDetails": "Show details",
   "protectedXliffWarning": "Only XLIFF 2.0 with ph, pc, mrk and sc/ec pairs within one segment, or unsegmented XLIFF 1.2 with g, x, ph, mrk, it and bpt/ept or bx/ex pairs with rid are supported. Subflows are preserved without editing inside ph, bpt, ept or it and may contain translatable text that is not shown in the editor. On confirmation or export, changed translations must retain the original content of protected or non-translatable mrk; an existing different target may be kept unchanged. Reordering restrictions are not supported. An empty document and exact project languages are required. Other codes are rejected. memoQ and Wordfast variants are not certified. The original is retained for export; keep a separate copy too.",
   "chooseFile": "Choose file",
   "chooseXliff": "Choose XLIFF 1.2 or 2.0",
@@ -282,6 +291,20 @@
   "showLinkedTranslations": "Overlay translations",
   "hideLinkedTranslations": "Hide translations",
   "showOverlaySwitch": "Overlay linked translations",
+  "visualLayoutMode": "Layout mode",
+  "visualLayoutComic": "Comics / manga",
+  "visualLayoutDocument": "Document",
+  "visualDocumentHint": "Uses linked rectangular regions or extracted text coordinates. Review each page: areas without usable positions, overlapping areas, and areas that are too small retain the original.",
+  "visualDocumentStatus": "Document: {placed} areas ready; {overflow} do not fit; {unplaced} segments have no usable area.",
+  "@visualDocumentStatus": {
+    "placeholders": {
+      "placed": {"type": "int"},
+      "overflow": {"type": "int"},
+      "unplaced": {"type": "int"}
+    }
+  },
+  "visualDocumentMissing": "The page is not associated with a document.",
+  "visualDocumentPdfWarning": "Pages will be exported as images with translations in linked rectangular regions or extracted text coordinates. Unusable areas retain the original. The PDF will not preserve selectable text, links, or its original structure. The background may cover artwork or leave source text visible; review every page and do not use this to hide confidential information.",
   "drawRegion": "Draw region",
   "dragOnImage": "Drag over the image",
   "freeform": "Freeform",
@@ -959,7 +982,7 @@
   "noPagesToExport": "There are no pages to export.",
   "reviewExport": "Review export",
   "visualPdfNoTranslations": "No linked translations were found. The PDF will contain only the original pages.",
-  "visualPdfOverflow": "{count} region(s) contain text that does not fit and may be clipped. Adjust the regions or continue at your own risk.",
+  "visualPdfOverflow": "{count} region(s) contain text that does not fit. The original will be retained in those areas; adjust them or save the PDF as it is.",
   "@visualPdfOverflow": {
     "placeholders": {
       "count": {

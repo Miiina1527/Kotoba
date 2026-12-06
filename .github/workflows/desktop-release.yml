@@ -1,0 +1,118 @@
+name: Desktop release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check tag matches pubspec version
+        env:
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          version=$(awk '/^version: / { print $2; exit }' pubspec.yaml)
+          version=${version%%+*}
+          if [[ -z "$version" || "$TAG" != "v$version" ]]; then
+            echo "::error::Tag $TAG must match v$version from pubspec.yaml."
+            exit 1
+          fi
+
+  build:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: windows
+            arch: x64
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+          - os: macos-15
+            platform: macos
+            arch: arm64
+            native_arch: arm64
+          - os: macos-15-intel
+            platform: macos
+            arch: x64
+            native_arch: x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+      - name: Install Linux build dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsqlite3-dev
+      - run: flutter pub get --enforce-lockfile
+      - name: Build Windows
+        if: matrix.platform == 'windows'
+        run: flutter build windows --release
+      - name: Package Windows
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath dist\kotoba-windows-x64.zip
+      - name: Build Linux
+        if: matrix.platform == 'linux'
+        run: flutter build linux --release
+      - name: Package Linux
+        if: matrix.platform == 'linux'
+        run: |
+          mkdir -p dist
+          tar -C build/linux/x64/release/bundle -czf dist/kotoba-linux-x64.tar.gz .
+      - name: Build macOS
+        if: matrix.platform == 'macos'
+        run: flutter build macos --release
+      - name: Package macOS
+        if: matrix.platform == 'macos'
+        run: |
+          mkdir -p dist
+          lipo -verify_arch "${{ matrix.native_arch }}" build/macos/Build/Products/Release/kotoba.app/Contents/MacOS/kotoba
+          ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/kotoba.app "dist/kotoba-macos-${{ matrix.arch }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kotoba-${{ matrix.platform }}-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kotoba-*
+          path: dist
+          merge-multiple: true
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          options=(--draft --verify-tag --title "$TAG" --generate-notes)
+          if [[ "$TAG" == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$TAG" dist/* "${options[@]}"
