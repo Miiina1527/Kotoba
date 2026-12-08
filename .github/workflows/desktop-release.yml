@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-release-${{ inputs.tag || github.ref_name }}
+  group: desktop-release-${{ inputs.pages_only && 'pages' || inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
