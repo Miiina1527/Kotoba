@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:xml/xml.dart';
 
 enum CatExchangeFormat { tmx, tbx, xliff }
@@ -73,6 +76,40 @@ class CatExchangeDocument {
 
 class CatExchange {
   static const _xmlNamespace = 'http://www.w3.org/XML/1998/namespace';
+
+  static String decodeTmxBytes(Uint8List bytes) {
+    if (bytes.length < 2) return utf8.decode(bytes);
+    final littleEndian =
+        (bytes[0] == 0xff && bytes[1] == 0xfe) ||
+        (bytes[0] == 0x3c && bytes[1] == 0);
+    final bigEndian =
+        (bytes[0] == 0xfe && bytes[1] == 0xff) ||
+        (bytes[0] == 0 && bytes[1] == 0x3c);
+    if (!littleEndian && !bigEndian) return utf8.decode(bytes);
+    if (bytes.length.isOdd) throw const FormatException('UTF-16 incompleto');
+    final hasBom = bytes[0] == 0xff || bytes[0] == 0xfe;
+    final units = <int>[];
+    for (var index = hasBom ? 2 : 0; index < bytes.length; index += 2) {
+      units.add(
+        littleEndian
+            ? bytes[index] | (bytes[index + 1] << 8)
+            : (bytes[index] << 8) | bytes[index + 1],
+      );
+    }
+    for (var index = 0; index < units.length; index++) {
+      final unit = units[index];
+      if (unit >= 0xd800 && unit <= 0xdbff) {
+        if (++index >= units.length ||
+            units[index] < 0xdc00 ||
+            units[index] > 0xdfff) {
+          throw const FormatException('UTF-16 inválido');
+        }
+      } else if (unit >= 0xdc00 && unit <= 0xdfff) {
+        throw const FormatException('UTF-16 inválido');
+      }
+    }
+    return String.fromCharCodes(units);
+  }
 
   static CatExchangeDocument parse(
     String content,

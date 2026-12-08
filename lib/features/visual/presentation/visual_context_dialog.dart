@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,12 +33,14 @@ class _LayoutModeNotifier extends ValueNotifier<VisualLayoutMode> {
   void invalidate() => notifyListeners();
 }
 
-final _layoutModeProvider =
-    Provider.family<_LayoutModeNotifier, String>((ref, documentId) {
-      final mode = _LayoutModeNotifier();
-      ref.onDispose(mode.dispose);
-      return mode;
-    });
+final _layoutModeProvider = Provider.family<_LayoutModeNotifier, String>((
+  ref,
+  documentId,
+) {
+  final mode = _LayoutModeNotifier();
+  ref.onDispose(mode.dispose);
+  return mode;
+});
 
 class VisualContextDialog extends ConsumerStatefulWidget {
   const VisualContextDialog({
@@ -410,7 +412,7 @@ buildVisualPdf({
   for (var index = 0; index < assets.length; index++) {
     final asset = assets[index];
     report(ImportProgress(strings.preparingVisualPdf, index, assets.length));
-    final bytes = await File(await repository.managedPath(asset)).readAsBytes();
+    final bytes = await repository.readAssetBytes(asset);
     final source = image.decodeImage(bytes);
     if (source == null) {
       throw FormatException(strings.visualOpenError(asset.originalName));
@@ -665,12 +667,14 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
   String? _magneticAssetId;
   bool _magneticLoading = false;
   int _magneticRequest = 0;
+  int _focusSyncRequest = 0;
   Offset? _lastPointer;
   final List<Offset> _drawPoints = [];
   bool _busy = false;
   bool _showRegions = false;
   final TransformationController _imageTransform = TransformationController();
   double _imageScale = 1;
+  Size _imageViewport = Size.zero;
   String? _zoomedAssetId;
   final Map<String, Future<List<Segment>>> _linkedSegments = {};
   final Map<String, Future<({Color background, Color foreground})>>
@@ -698,7 +702,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
     }
   }
 
-  void _reloadRegions(String assetId) {
+  void _reloadRegions(String assetId, {bool syncFocus = false}) {
     _documentPages.clear();
     if (_magneticAssetId != assetId) {
       _magneticEdges = null;
@@ -712,12 +716,22 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
     }
     _linkedSegments.clear();
     _regions = ref.read(visualAssetRepositoryProvider).regionsForAsset(assetId);
-    unawaited(_syncFocusedRegion());
+    if (syncFocus) {
+      unawaited(_syncFocusedRegion());
+    } else {
+      _focusSyncRequest++;
+    }
   }
 
   void _zoomImage(double factor) {
     final nextScale = (_imageScale * factor).clamp(1.0, 5.0);
-    _imageTransform.value = Matrix4.diagonal3Values(nextScale, nextScale, 1);
+    final previous = _imageTransform.value;
+    final ratio = nextScale / _imageScale;
+    final center = _imageViewport.center(Offset.zero);
+    final x = center.dx - (center.dx - previous.storage[12]) * ratio;
+    final y = center.dy - (center.dy - previous.storage[13]) * ratio;
+    _imageTransform.value = Matrix4.diagonal3Values(nextScale, nextScale, 1)
+      ..setTranslationRaw(x, y, 0);
     setState(() => _imageScale = nextScale);
   }
 
@@ -738,6 +752,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
     super.didUpdateWidget(oldWidget);
     if (!listEquals(oldWidget.segments, widget.segments)) {
       _documentPages.clear();
+      _linkedSegments.clear();
     }
     if (widget.focusedSegmentId != oldWidget.focusedSegmentId) {
       unawaited(_syncFocusedRegion());
@@ -745,6 +760,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
   }
 
   Future<void> _syncFocusedRegion() async {
+    final request = ++_focusSyncRequest;
     final segmentId = widget.focusedSegmentId;
     if (segmentId == null) {
       if (mounted && _regionId != null) {
@@ -756,7 +772,11 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
       final visualContext = await ref
           .read(visualAssetRepositoryProvider)
           .visualContextForSegment(segmentId);
-      if (!mounted || widget.focusedSegmentId != segmentId) return;
+      if (!mounted ||
+          request != _focusSyncRequest ||
+          widget.focusedSegmentId != segmentId) {
+        return;
+      }
       setState(() {
         _regionId = visualContext?.region.id;
         if (visualContext != null && _assetId != visualContext.asset.id) {
@@ -790,9 +810,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
     final strings = AppLocalizations.of(context)!;
     return _documentPages.putIfAbsent('${asset.id}:$direction', () async {
       final repository = ref.read(visualAssetRepositoryProvider);
-      final bytes = await File(
-        await repository.managedPath(asset),
-      ).readAsBytes();
+      final bytes = await repository.readAssetBytes(asset);
       final decoded = image.decodeImage(bytes);
       if (decoded == null) {
         throw FormatException(strings.visualAnalyzeError(asset.originalName));
@@ -1130,10 +1148,18 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
     final request = ++_magneticRequest;
     setState(() => _magneticLoading = true);
     try {
-      final path = await ref
-          .read(visualAssetRepositoryProvider)
-          .managedPath(asset);
-      final edges = await loadMagneticEdgeMap(path, asset.width, asset.height);
+      final repository = ref.read(visualAssetRepositoryProvider);
+      final edges = kIsWeb
+          ? await loadMagneticEdgeMapFromBytes(
+              await repository.readAssetBytes(asset),
+              asset.width,
+              asset.height,
+            )
+          : await loadMagneticEdgeMap(
+              await repository.managedPath(asset),
+              asset.width,
+              asset.height,
+            );
       if (!mounted || request != _magneticRequest || _assetId != asset.id) {
         return;
       }
@@ -1269,14 +1295,15 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
       if (localPoints == null) {
         throw StateError(strings.noFreeformContour);
       }
-      final path = await ref
-          .read(visualAssetRepositoryProvider)
-          .managedPath(asset);
+      final repository = ref.read(visualAssetRepositoryProvider);
+      final bytes = kIsWeb ? await repository.readAssetBytes(asset) : null;
+      final path = kIsWeb ? null : await repository.managedPath(asset);
       if (!mounted) return;
       final saved = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (_) => VisualPolygonEditor(
+          imageBytes: bytes,
           imagePath: path,
           imageWidth: asset.width,
           imageHeight: asset.height,
@@ -1392,7 +1419,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                 assets.firstOrNull;
             if (current != null && _assetId == null) {
               _assetId = current.id;
-              _reloadRegions(current.id);
+              _reloadRegions(current.id, syncFocus: true);
             }
             final compact =
                 widget.compactControls ||
@@ -1422,7 +1449,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                       setState(() {
                         _assetId = id;
                         _regionId = null;
-                        _reloadRegions(id);
+                        _reloadRegions(id, syncFocus: false);
                       });
                     },
                   );
@@ -1669,8 +1696,14 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
   Widget _imageViewer(MediaAsset asset, {required bool showRegionToggle}) {
     final strings = AppLocalizations.of(context)!;
     final repository = ref.read(visualAssetRepositoryProvider);
-    return FutureBuilder<String>(
-      future: repository.managedPath(asset),
+    return FutureBuilder<ImageProvider>(
+      future: kIsWeb
+          ? repository
+                .readAssetBytes(asset)
+                .then<ImageProvider>(MemoryImage.new)
+          : repository
+                .managedPath(asset)
+                .then<ImageProvider>((path) => FileImage(File(path))),
       builder: (context, pathSnapshot) {
         if (pathSnapshot.hasError) {
           return Center(child: Text('${pathSnapshot.error}'));
@@ -1944,6 +1977,10 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                         ).colorScheme.surfaceContainerHighest,
                         child: LayoutBuilder(
                           builder: (context, viewport) {
+                            _imageViewport = Size(
+                              viewport.maxWidth,
+                              viewport.maxHeight,
+                            );
                             // Initially fit the *whole page* inside the
                             // available panel instead of clipping a giant
                             // page to a thin strip on phones.
@@ -1962,8 +1999,7 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                             }
                             return InteractiveViewer(
                               transformationController: _imageTransform,
-                              constrained: false,
-                              alignment: Alignment.center,
+                              alignment: Alignment.topLeft,
                               panEnabled: !_drawMode,
                               scaleEnabled: !_drawMode,
                               minScale: 1,
@@ -1977,35 +2013,21 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                                   setState(() => _imageScale = scale);
                                 }
                               },
-                              child: SizedBox(
-                                width: width,
-                                height: height,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  dragStartBehavior: DragStartBehavior.down,
-                                  onPanStart: _drawMode && !_magneticLoading
-                                      ? (details) => setState(() {
-                                          _dragStart = details.localPosition;
-                                          _dragCurrent = details.localPosition;
-                                          _drawPoints.clear();
-                                          _lastPointer = details.localPosition;
-                                          if (_magneticEdges != null) {
-                                            _appendMagneticPoints(
-                                              details.localPosition,
-                                              Size(width, height),
-                                            );
-                                          } else {
-                                            _drawPoints.add(
-                                              details.localPosition,
-                                            );
-                                          }
-                                        })
-                                      : null,
-                                  onPanUpdate: _drawMode && !_magneticLoading
-                                      ? (details) => setState(() {
-                                          _dragCurrent = details.localPosition;
-                                          if (_freeDraw &&
-                                              _drawPoints.length < 10000) {
+                              child: Center(
+                                child: SizedBox(
+                                  width: width,
+                                  height: height,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    dragStartBehavior: DragStartBehavior.down,
+                                    onPanStart: _drawMode && !_magneticLoading
+                                        ? (details) => setState(() {
+                                            _dragStart = details.localPosition;
+                                            _dragCurrent =
+                                                details.localPosition;
+                                            _drawPoints.clear();
+                                            _lastPointer =
+                                                details.localPosition;
                                             if (_magneticEdges != null) {
                                               _appendMagneticPoints(
                                                 details.localPosition,
@@ -2016,215 +2038,239 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                                                 details.localPosition,
                                               );
                                             }
+                                          })
+                                        : null,
+                                    onPanUpdate: _drawMode && !_magneticLoading
+                                        ? (details) => setState(() {
+                                            _dragCurrent =
+                                                details.localPosition;
+                                            if (_freeDraw &&
+                                                _drawPoints.length < 10000) {
+                                              if (_magneticEdges != null) {
+                                                _appendMagneticPoints(
+                                                  details.localPosition,
+                                                  Size(width, height),
+                                                );
+                                              } else {
+                                                _drawPoints.add(
+                                                  details.localPosition,
+                                                );
+                                              }
+                                            }
+                                          })
+                                        : null,
+                                    onPanEnd: _drawMode && !_magneticLoading
+                                        ? (details) {
+                                            final end = _dragCurrent;
+                                            if (end != null) {
+                                              _createRegion(
+                                                end,
+                                                Size(width, height),
+                                              );
+                                            }
+                                            setState(() {
+                                              _dragStart = null;
+                                              _dragCurrent = null;
+                                              _drawPoints.clear();
+                                              _lastPointer = null;
+                                            });
                                           }
-                                        })
-                                      : null,
-                                  onPanEnd: _drawMode && !_magneticLoading
-                                      ? (details) {
-                                          final end = _dragCurrent;
-                                          if (end != null) {
-                                            _createRegion(
-                                              end,
-                                              Size(width, height),
-                                            );
-                                          }
-                                          setState(() {
+                                        : null,
+                                    onPanCancel: _drawMode && !_magneticLoading
+                                        ? () => setState(() {
                                             _dragStart = null;
                                             _dragCurrent = null;
                                             _drawPoints.clear();
                                             _lastPointer = null;
-                                          });
-                                        }
-                                      : null,
-                                  onPanCancel: _drawMode && !_magneticLoading
-                                      ? () => setState(() {
-                                          _dragStart = null;
-                                          _dragCurrent = null;
-                                          _drawPoints.clear();
-                                          _lastPointer = null;
-                                        })
-                                      : null,
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      Image.file(
-                                        File(pathSnapshot.data!),
-                                        fit: BoxFit.fill,
-                                        errorBuilder:
-                                            (context, error, stackTrace) =>
-                                                Center(
-                                                  child: Text(
-                                                    strings.openImageError(
-                                                      '$error',
+                                          })
+                                        : null,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        Image(
+                                          image: pathSnapshot.data!,
+                                          fit: BoxFit.fill,
+                                          errorBuilder:
+                                              (context, error, stackTrace) =>
+                                                  Center(
+                                                    child: Text(
+                                                      strings.openImageError(
+                                                        '$error',
+                                                      ),
+                                                      textAlign:
+                                                          TextAlign.center,
                                                     ),
-                                                    textAlign: TextAlign.center,
                                                   ),
-                                                ),
-                                      ),
-                                      if (_showTranslation &&
-                                          _layoutMode.value ==
-                                              VisualLayoutMode.document)
-                                        IgnorePointer(
-                                          child:
-                                              FutureBuilder<
-                                                _PreparedDocumentPage
-                                              >(
-                                                future: _documentPage(asset),
-                                                builder: (context, snapshot) =>
-                                                    snapshot.hasData
-                                                    ? CustomPaint(
-                                                        key: const ValueKey(
-                                                          'document-layout-overlay',
-                                                        ),
-                                                        painter:
-                                                            _DocumentPagePainter(
-                                                              snapshot.data!,
-                                                              asset,
-                                                            ),
-                                                      )
-                                                    : const SizedBox.shrink(),
-                                              ),
                                         ),
-                                      if (_regions != null)
-                                        FutureBuilder<List<VisualRegion>>(
-                                          future: _regions,
-                                          builder: (context, regionSnapshot) {
-                                            if (regionSnapshot.hasError) {
-                                              return Center(
-                                                child: Text(
-                                                  strings.regionsLoadError(
-                                                    '${regionSnapshot.error}',
-                                                  ),
+                                        if (_showTranslation &&
+                                            _layoutMode.value ==
+                                                VisualLayoutMode.document)
+                                          IgnorePointer(
+                                            child:
+                                                FutureBuilder<
+                                                  _PreparedDocumentPage
+                                                >(
+                                                  future: _documentPage(asset),
+                                                  builder:
+                                                      (
+                                                        context,
+                                                        snapshot,
+                                                      ) => snapshot.hasData
+                                                      ? CustomPaint(
+                                                          key: const ValueKey(
+                                                            'document-layout-overlay',
+                                                          ),
+                                                          painter:
+                                                              _DocumentPagePainter(
+                                                                snapshot.data!,
+                                                                asset,
+                                                              ),
+                                                        )
+                                                      : const SizedBox.shrink(),
                                                 ),
-                                              );
-                                            }
-                                            if (!regionSnapshot.hasData) {
-                                              return const SizedBox.shrink();
-                                            }
-                                            return Stack(
-                                              children: [
-                                                for (final region
-                                                    in regionSnapshot.data!)
-                                                  if (!isLegacyOcrGuide(region))
-                                                    Positioned(
-                                                      left: region.left * width,
-                                                      top: region.top * height,
-                                                      width:
-                                                          region.width * width,
-                                                      height:
-                                                          region.height *
-                                                          height,
-                                                      child: IgnorePointer(
-                                                        child:
-                                                            _regionPolygon(
-                                                                  region,
-                                                                ) !=
-                                                                null
-                                                            ? CustomPaint(
-                                                                painter: _RegionPainter(
-                                                                  _regionPolygon(
+                                          ),
+                                        if (_regions != null)
+                                          FutureBuilder<List<VisualRegion>>(
+                                            future: _regions,
+                                            builder: (context, regionSnapshot) {
+                                              if (regionSnapshot.hasError) {
+                                                return Center(
+                                                  child: Text(
+                                                    strings.regionsLoadError(
+                                                      '${regionSnapshot.error}',
+                                                    ),
+                                                  ),
+                                                );
+                                              }
+                                              if (!regionSnapshot.hasData) {
+                                                return const SizedBox.shrink();
+                                              }
+                                              return Stack(
+                                                children: [
+                                                  for (final region
+                                                      in regionSnapshot.data!)
+                                                    if (!isLegacyOcrGuide(
+                                                      region,
+                                                    ))
+                                                      Positioned(
+                                                        left:
+                                                            region.left * width,
+                                                        top:
+                                                            region.top * height,
+                                                        width:
+                                                            region.width *
+                                                            width,
+                                                        height:
+                                                            region.height *
+                                                            height,
+                                                        child: IgnorePointer(
+                                                          child:
+                                                              _regionPolygon(
                                                                     region,
-                                                                  )!,
-                                                                  _regionId ==
-                                                                          region
-                                                                              .id
-                                                                      ? Colors
-                                                                            .orange
-                                                                      : Colors
-                                                                            .lightBlue,
-                                                                ),
-                                                                child:
-                                                                    _showTranslation &&
-                                                                        _layoutMode.value ==
-                                                                            VisualLayoutMode.comic
-                                                                    ? _regionTranslation(
-                                                                        region,
-                                                                        asset,
-                                                                      )
-                                                                    : null,
-                                                              )
-                                                            : DecoratedBox(
-                                                                decoration: BoxDecoration(
-                                                                  color:
-                                                                      _regionId ==
-                                                                          region
-                                                                              .id
-                                                                      ? Colors.orange.withValues(
-                                                                          alpha:
-                                                                              0.20,
-                                                                        )
-                                                                      : Colors.blue.withValues(
-                                                                          alpha:
-                                                                              0.14,
-                                                                        ),
-                                                                  border: Border.all(
-                                                                    color:
-                                                                        _regionId ==
+                                                                  ) !=
+                                                                  null
+                                                              ? CustomPaint(
+                                                                  painter: _RegionPainter(
+                                                                    _regionPolygon(
+                                                                      region,
+                                                                    )!,
+                                                                    _regionId ==
                                                                             region.id
                                                                         ? Colors
                                                                               .orange
                                                                         : Colors
                                                                               .lightBlue,
-                                                                    width: 2,
                                                                   ),
+                                                                  child:
+                                                                      _showTranslation &&
+                                                                          _layoutMode.value ==
+                                                                              VisualLayoutMode.comic
+                                                                      ? _regionTranslation(
+                                                                          region,
+                                                                          asset,
+                                                                        )
+                                                                      : null,
+                                                                )
+                                                              : DecoratedBox(
+                                                                  decoration: BoxDecoration(
+                                                                    color:
+                                                                        _regionId ==
+                                                                            region.id
+                                                                        ? Colors.orange.withValues(
+                                                                            alpha:
+                                                                                0.20,
+                                                                          )
+                                                                        : Colors.blue.withValues(
+                                                                            alpha:
+                                                                                0.14,
+                                                                          ),
+                                                                    border: Border.all(
+                                                                      color:
+                                                                          _regionId ==
+                                                                              region.id
+                                                                          ? Colors.orange
+                                                                          : Colors.lightBlue,
+                                                                      width: 2,
+                                                                    ),
+                                                                  ),
+                                                                  child:
+                                                                      _showTranslation &&
+                                                                          _layoutMode.value ==
+                                                                              VisualLayoutMode.comic
+                                                                      ? _regionTranslation(
+                                                                          region,
+                                                                          asset,
+                                                                        )
+                                                                      : null,
                                                                 ),
-                                                                child:
-                                                                    _showTranslation &&
-                                                                        _layoutMode.value ==
-                                                                            VisualLayoutMode.comic
-                                                                    ? _regionTranslation(
-                                                                        region,
-                                                                        asset,
-                                                                      )
-                                                                    : null,
-                                                              ),
+                                                        ),
                                                       ),
-                                                    ),
-                                                if (_freeDraw &&
-                                                    _drawPoints.length >= 2)
-                                                  Positioned.fill(
-                                                    child: IgnorePointer(
-                                                      child: CustomPaint(
-                                                        painter: _RegionPainter(
-                                                          [
+                                                  if (_freeDraw &&
+                                                      _drawPoints.length >= 2)
+                                                    Positioned.fill(
+                                                      child: IgnorePointer(
+                                                        child: CustomPaint(
+                                                          painter: _RegionPainter([
                                                             for (final p
                                                                 in _drawPoints)
                                                               Offset(
                                                                 p.dx / width,
                                                                 p.dy / height,
                                                               ),
-                                                          ],
-                                                          Colors.orange,
+                                                          ], Colors.orange),
                                                         ),
                                                       ),
-                                                    ),
-                                                  )
-                                                else if (!_freeDraw &&
-                                                    _dragStart != null &&
-                                                    _dragCurrent != null)
-                                                  Positioned.fromRect(
-                                                    rect: Rect.fromPoints(
-                                                      _dragStart!,
-                                                      _dragCurrent!,
-                                                    ),
-                                                    child: DecoratedBox(
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.orange
-                                                            .withValues(
-                                                              alpha: 0.25,
+                                                    )
+                                                  else if (!_freeDraw &&
+                                                      _dragStart != null &&
+                                                      _dragCurrent != null)
+                                                    Positioned.fromRect(
+                                                      rect: Rect.fromPoints(
+                                                        _dragStart!,
+                                                        _dragCurrent!,
+                                                      ),
+                                                      child: DecoratedBox(
+                                                        decoration:
+                                                            BoxDecoration(
+                                                              color: Colors
+                                                                  .orange
+                                                                  .withValues(
+                                                                    alpha: 0.25,
+                                                                  ),
+                                                              border: Border.all(
+                                                                color: Colors
+                                                                    .orange,
+                                                                width: 2,
+                                                              ),
                                                             ),
-                                                        border: Border.all(
-                                                          color: Colors.orange,
-                                                          width: 2,
-                                                        ),
                                                       ),
                                                     ),
-                                                  ),
-                                              ],
-                                            );
-                                          },
-                                        ),
-                                    ],
+                                                ],
+                                              );
+                                            },
+                                          ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -2303,10 +2349,10 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
     VisualRegion region,
   ) async {
     final strings = AppLocalizations.of(context)!;
-    final path = await ref
+    final bytes = await ref
         .read(visualAssetRepositoryProvider)
-        .managedPath(asset);
-    final decoded = image.decodeImage(await File(path).readAsBytes());
+        .readAssetBytes(asset);
+    final decoded = image.decodeImage(bytes);
     if (decoded == null) {
       throw FormatException(strings.visualAnalyzeError(asset.originalName));
     }

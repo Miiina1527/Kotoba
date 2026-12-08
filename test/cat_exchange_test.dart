@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoba/features/editor/domain/segment_file_parser.dart';
 import 'package:kotoba/features/resources/domain/cat_exchange.dart';
@@ -27,6 +29,37 @@ void main() {
     expect(imported.sourceLanguage, 'ja');
     expect(imported.targetLanguage, 'es-mx');
     expect(imported.warnings, isNotEmpty);
+  });
+
+  test('TMX UTF-16 imports bilingual text in both byte orders', () {
+    final xml = CatExchange.exportTmx(
+      units,
+      sourceLanguage: 'ja',
+      targetLanguage: 'es',
+    );
+    for (final littleEndian in [true, false]) {
+      for (final includeBom in [true, false]) {
+        final bytes = Uint8List.fromList([
+          if (includeBom) ...(littleEndian ? [0xff, 0xfe] : [0xfe, 0xff]),
+          for (final unit in xml.codeUnits)
+            ...(littleEndian
+                ? [unit & 0xff, unit >> 8]
+                : [unit >> 8, unit & 0xff]),
+        ]);
+        final parsed = CatExchange.parse(
+          CatExchange.decodeTmxBytes(bytes),
+          CatExchangeFormat.tmx,
+          sourceLanguage: 'ja',
+          targetLanguage: 'es',
+        );
+        expect(parsed.units.first.source, 'こんにちは & 世界');
+        expect(parsed.units.first.target, 'Hola y mundo');
+      }
+    }
+    expect(
+      () => CatExchange.decodeTmxBytes(Uint8List.fromList([0xff, 0xfe, 0])),
+      throwsFormatException,
+    );
   });
 
   test('TBX-Basic export/import preserves first term per language', () {

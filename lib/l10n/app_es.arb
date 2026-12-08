@@ -1096,7 +1096,7 @@
   "pdfTextChoiceHint": "El PDF contiene texto seleccionable. Puedes usarlo y aplicar OCR a páginas sin texto, o usar OCR en todas las páginas. En páginas mixtas el texto incrustado puede no incluir texto de imágenes.",
   "useOcr": "Usar OCR",
   "usePdfText": "Usar texto del PDF",
-  "ocrUnavailablePlatforms": "Los archivos se importaron, pero el OCR solo está disponible en Windows y Android.",
+  "ocrUnavailablePlatforms": "Los archivos se importaron, pero el OCR solo está disponible en Windows, Android y web.",
   "extractingPageText": "Extrayendo texto de las páginas",
   "ocrUnavailableForPage": "{file}: el OCR no está disponible en esta plataforma.",
   "@ocrUnavailableForPage": {
@@ -1914,7 +1914,13 @@
   "logoInvalidPreference": "La preferencia del logo no es válida.",
   "localeNotInitialized": "Las preferencias no están inicializadas.",
   "localeWriteFailed": "No se pudo escribir la preferencia.",
-  "visualOcrUnsupported": "El reconocimiento OCR está disponible en Windows y Android.",
+  "visualOcrUnsupported": "El reconocimiento OCR está disponible en Windows, Android y web.",
+  "visualOcrLanguageUnsupported": "El OCR web no admite el idioma de origen: {language}.",
+  "@visualOcrLanguageUnsupported": {
+    "placeholders": {
+      "language": {"type": "String"}
+    }
+  },
   "operationImport": "importación",
   "operationSplit": "división",
   "operationMerge": "fusión",

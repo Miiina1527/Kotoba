@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/database/kotoba_database.dart';
+import '../../../core/database/browser_media_store.dart';
 import 'backup_problem.dart';
 
 class ProjectBackupRepository {
@@ -34,31 +35,50 @@ class ProjectBackupRepository {
           utf8.encode(jsonEncode(rows.map((row) => row.data).toList())),
         );
       }
-      return (tableFiles, await db.select(db.mediaAssets).get());
+      final assets = await db.select(db.mediaAssets).get();
+      if (kIsWeb) {
+        final store = BrowserMediaStore(db);
+        for (final asset in assets) {
+          final bytes = await store.read(asset.id);
+          if (sha256.convert(bytes).toString() != asset.sha256) {
+            throw BackupFileSystemException(
+              BackupProblemKind.corruptVisual,
+              'Un archivo visual no coincide con su huella; respaldo cancelado.',
+              asset.storageName,
+            );
+          }
+          tableFiles['media/${asset.storageName}'] = bytes;
+        }
+      }
+      return (tableFiles, assets);
     });
     files.addAll(snapshot.$1);
     final assets = snapshot.$2;
-    final mediaDirectory = await _mediaDirectory();
-    for (final asset in assets) {
-      final file = File(
-        '${mediaDirectory.path}${Platform.pathSeparator}${asset.storageName}',
-      );
-      if (!await file.exists()) {
-        throw BackupFileSystemException(
-          BackupProblemKind.missingVisual,
-          'Falta un archivo visual; no se puede respaldar sin perder datos.',
-          file.path,
+    final mediaDirectory = kIsWeb || assets.isEmpty
+        ? null
+        : await _mediaDirectory();
+    if (!kIsWeb) {
+      for (final asset in assets) {
+        final file = File(
+          '${mediaDirectory!.path}${Platform.pathSeparator}${asset.storageName}',
         );
+        if (!await file.exists()) {
+          throw BackupFileSystemException(
+            BackupProblemKind.missingVisual,
+            'Falta un archivo visual; no se puede respaldar sin perder datos.',
+            file.path,
+          );
+        }
+        final bytes = await file.readAsBytes();
+        if (sha256.convert(bytes).toString() != asset.sha256) {
+          throw BackupFileSystemException(
+            BackupProblemKind.corruptVisual,
+            'Un archivo visual no coincide con su huella; respaldo cancelado.',
+            file.path,
+          );
+        }
+        files['media/${asset.storageName}'] = bytes;
       }
-      final bytes = await file.readAsBytes();
-      if (sha256.convert(bytes).toString() != asset.sha256) {
-        throw BackupFileSystemException(
-          BackupProblemKind.corruptVisual,
-          'Un archivo visual no coincide con su huella; respaldo cancelado.',
-          file.path,
-        );
-      }
-      files['media/${asset.storageName}'] = bytes;
     }
 
     final manifest = {
@@ -134,6 +154,7 @@ class ProjectBackupRepository {
     if (manifest is! Map<String, dynamic> ||
         manifest['format'] != 'kotoba-backup' ||
         (manifest['schemaVersion'] != db.schemaVersion &&
+            manifest['schemaVersion'] != 9 &&
             manifest['schemaVersion'] != 8 &&
             manifest['schemaVersion'] != 7 &&
             manifest['schemaVersion'] != 6) ||
@@ -266,12 +287,17 @@ class ProjectBackupRepository {
     }
 
     final writtenMedia = <File>[];
-    final mediaDirectory = await _mediaDirectory();
-    await mediaDirectory.create(recursive: true);
+    final mediaEntries = contents.entries
+        .where((entry) => entry.key.startsWith('media/'))
+        .toList();
+    final mediaDirectory = kIsWeb || mediaEntries.isEmpty
+        ? null
+        : await _mediaDirectory();
+    if (mediaDirectory != null) {
+      await mediaDirectory.create(recursive: true);
+    }
     try {
-      for (final entry in contents.entries.where(
-        (entry) => entry.key.startsWith('media/'),
-      )) {
+      for (final entry in mediaEntries) {
         final name = entry.key.substring('media/'.length);
         if (name.isEmpty || name.contains('/') || name.contains('\\')) {
           throw const BackupFormatException(
@@ -279,8 +305,9 @@ class ProjectBackupRepository {
             'Nombre de archivo multimedia invalido.',
           );
         }
+        if (kIsWeb) continue;
         final file = File(
-          '${mediaDirectory.path}${Platform.pathSeparator}$name',
+          '${mediaDirectory!.path}${Platform.pathSeparator}$name',
         );
         if (await file.exists()) {
           throw BackupFileSystemException(
@@ -342,6 +369,14 @@ class ProjectBackupRepository {
                 !rawRow.containsKey('embedded_text')) {
               rawRow['embedded_text'] = null;
             }
+            if (manifest['schemaVersion'] != db.schemaVersion &&
+                tableName == 'media_assets' &&
+                rawRow is Map<String, dynamic> &&
+                !rawRow.containsKey('source_kind')) {
+              rawRow['source_kind'] = rawRow['embedded_text'] == null
+                  ? 'unknown'
+                  : 'pdf';
+            }
             if (rawRow is! Map<String, dynamic> ||
                 rawRow.keys
                     .toSet()
@@ -365,17 +400,28 @@ class ProjectBackupRepository {
             );
           }
         }
+        if (kIsWeb) {
+          final store = BrowserMediaStore(db);
+          for (final asset in await db.select(db.mediaAssets).get()) {
+            await store.write(
+              asset.id,
+              contents['media/${asset.storageName}']!,
+            );
+          }
+        }
+      });
+      db.notifyUpdates({
+        for (final table in db.allTables) TableUpdate.onTable(table),
       });
     } catch (error) {
       for (final file in writtenMedia) {
         if (await file.exists()) await file.delete();
       }
-      for (final entry in contents.entries.where(
-        (entry) => entry.key.startsWith('media/'),
-      )) {
+      for (final entry in mediaEntries) {
+        if (kIsWeb) continue;
         final name = entry.key.substring('media/'.length);
         final temporary = File(
-          '${mediaDirectory.path}${Platform.pathSeparator}$name.part',
+          '${mediaDirectory!.path}${Platform.pathSeparator}$name.part',
         );
         if (await temporary.exists()) await temporary.delete();
       }

@@ -8,6 +8,41 @@ El proyecto está en desarrollo y todavía no es Kotoba V1.0. Sus plataformas
 principales son Windows y Android; Linux y macOS cuentan con soporte inicial
 pendiente de validación.
 
+La versión web es experimental. Permite
+guardar proyectos y archivos visuales en el navegador, importar imágenes y
+PDF, y crear y restaurar respaldos que incluyen los archivos visuales. El OCR
+de imágenes se ejecuta en el navegador con Tesseract.js; las imágenes no se
+envían al servidor. Los PDF con texto seleccionable pueden importarse sin OCR.
+La importación de TEX con archivos locales vinculados no está disponible en
+el navegador.
+No se aceptan modos de almacenamiento que puedan perder datos o causar
+conflictos entre pestañas; en esos navegadores hay que usar la app nativa.
+La política de privacidad permanece en la raíz de Pages y la aplicación se
+publica en la subruta `/Kotoba/app/`. El almacenamiento del navegador puede
+borrarse al limpiar los datos del sitio: exporta respaldos periódicamente.
+
+Los archivos `web/sqlite3.wasm` y `web/drift_worker.js` proceden de la release
+`drift-2.35.3`; deben actualizarse juntos al actualizar Drift.
+
+Para compilar la web con OCR, ejecuta `bash tool/prepare_web_ocr.sh` antes de
+`flutter build web`. El script descarga versiones fijas del motor y modelos,
+verifica SHA-256 y guarda sus licencias en `web/ocr/` (no se suben al
+repositorio). En Pages esos archivos se sirven desde el mismo sitio; cada modelo
+se descarga cuando se utiliza su idioma. Se incluyen los 14 idiomas del selector
+de proyectos; para idiomas personalizados no incluidos, el OCR muestra un error.
+El modelo chino incluido es simplificado y la calidad del reconocimiento de
+texto vertical puede variar.
+
+Para activar la publicación, selecciona **GitHub Actions** en Settings → Pages.
+Al crear una etiqueta de versión `v*` que coincida con `pubspec.yaml`, el flujo
+ejecuta pruebas focalizadas de almacenamiento y funciones visuales y despliega la
+web sin reemplazar la política de privacidad. La suite completa aún contiene
+fallos preexistentes y debe revisarse por separado.
+No despliega etiquetas cuya versión ya no coincida con `main`.
+Para publicar o repetir manualmente la versión actual sin crear otra release,
+ejecuta **Desktop release** desde Actions con una etiqueta existente de esa
+versión y activa `pages_only`. Esto publica el contenido actual de `main`.
+
 ## Funcionalidades
 
 - **Biblioteca y editor:** proyectos y documentos locales, segmentos bilingües,
@@ -21,7 +56,7 @@ pendiente de validación.
   para construir memorias de traducción. La alineación requiere revisión humana.
 - **Contexto visual:** imágenes, ZIP/CBZ y PDF vinculados a segmentos, con
   regiones rectangulares, contornos libres y lazo magnético.
-- **OCR y maquetado:** reconocimiento de texto en Windows y Android y
+- **OCR y maquetado:** reconocimiento de texto en Windows, Android y web y
   superposición de traducciones en modos Cómic y Documento. El modo Documento
   utiliza regiones vinculadas o coordenadas del texto reconocido; conserva el
   original cuando una traducción no cabe o su ubicación no es segura.
@@ -48,6 +83,12 @@ persistencia de segmentos utiliza autoguardado, y las confirmaciones mantienen
 el historial y actualizan las contribuciones de memoria de traducción.
 
 ## Alcance y limitaciones
+
+- Al importar texto u OCR de un PDF nuevo se crean regiones vinculadas a sus
+  segmentos. Los PDF importados antes de esta actualización sin texto
+  seleccionable no pueden identificarse automáticamente como PDF; sus regiones
+  deben crearse manualmente o hay que volver a importar el archivo.
+- Las memorias TMX pueden importarse en UTF-8 o UTF-16 (con o sin BOM).
 
 - El OCR depende del sistema y de la legibilidad del contenido; no está
   disponible en Linux ni macOS.

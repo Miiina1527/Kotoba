@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,9 +71,8 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
   bool _confirmingFocused = false;
   bool _compactView = false;
   bool _showMobileEditorFilters = false;
-  bool _phoneCombinedShowsVisual = false;
   bool _splitWindowsPanels = false;
-  int _smallPaneIndex = 1;
+  int _smallPaneIndex = 3;
   double _smallVisualFlex = 4;
   double _leftPanelWidth = 240;
   double _rightPanelWidth = 520;
@@ -107,7 +107,6 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
         _selectedSegmentIds.clear();
       }
       _selectedDocumentId = documentId;
-      _smallPaneIndex = 1;
     });
   }
 
@@ -631,56 +630,62 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
             ),
           );
         }
+        final size = MediaQuery.sizeOf(context);
+        final keyboardLandscape =
+            MediaQuery.viewInsetsOf(context).bottom > 0 &&
+            size.width > size.height;
         return Scaffold(
-          appBar: AppBar(
-            leading: IconButton(
-              tooltip: strings.backToLibrary,
-              onPressed: () => context.go('/'),
-              icon: const Icon(Icons.arrow_back),
-            ),
-            title: Row(
-              children: [
-                const KotobaLogo(size: 28),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          appBar: keyboardLandscape
+              ? null
+              : AppBar(
+                  leading: IconButton(
+                    tooltip: strings.backToLibrary,
+                    onPressed: () => context.go('/'),
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                  title: Row(
                     children: [
-                      Text(
-                        project.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        '${project.sourceLanguage} → ${project.targetLanguage}',
-                        style: Theme.of(context).textTheme.labelSmall,
+                      const KotobaLogo(size: 28),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              project.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              '${project.sourceLanguage} → ${project.targetLanguage}',
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
+                  actions: [
+                    IconButton(
+                      tooltip: strings.projectTools,
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => ProjectToolsDialog(
+                          projectId: project.id,
+                          sourceLanguage: project.sourceLanguage,
+                          targetLanguage: project.targetLanguage,
+                        ),
+                      ),
+                      icon: const Icon(Icons.tune_outlined),
+                    ),
+                    IconButton(
+                      tooltip: strings.addDocument,
+                      onPressed: _createDocument,
+                      icon: const Icon(Icons.note_add_outlined),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                 ),
-              ],
-            ),
-            actions: [
-              IconButton(
-                tooltip: strings.projectTools,
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => ProjectToolsDialog(
-                    projectId: project.id,
-                    sourceLanguage: project.sourceLanguage,
-                    targetLanguage: project.targetLanguage,
-                  ),
-                ),
-                icon: const Icon(Icons.tune_outlined),
-              ),
-              IconButton(
-                tooltip: strings.addDocument,
-                onPressed: _createDocument,
-                icon: const Icon(Icons.note_add_outlined),
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
           body: _workspace(project),
         );
       },
@@ -689,6 +694,9 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
 
   Widget _workspace(Project project) {
     final strings = AppLocalizations.of(context)!;
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final size = MediaQuery.sizeOf(context);
+    final keyboardLandscape = keyboardVisible && size.width > size.height;
     final documentsAsync = ref.watch(documentsProvider(widget.projectId));
     return documentsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -787,49 +795,52 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
             }
             return Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          key: ValueKey(chosen),
-                          initialValue: chosen,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                            labelText: strings.document,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 9,
-                            ),
-                          ),
-                          items: [
-                            for (final doc in documents)
-                              DropdownMenuItem(
-                                value: doc.id,
-                                child: Text(
-                                  doc.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                Offstage(
+                  offstage: keyboardLandscape,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            key: ValueKey(chosen),
+                            initialValue: chosen,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: strings.document,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
                               ),
-                          ],
-                          onChanged: (id) {
-                            if (id != null) _selectDocument(id);
-                          },
+                            ),
+                            items: [
+                              for (final doc in documents)
+                                DropdownMenuItem(
+                                  value: doc.id,
+                                  child: Text(
+                                    doc.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: (id) {
+                              if (id != null) _selectDocument(id);
+                            },
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        tooltip: strings.newDocument,
-                        onPressed: _createDocument,
-                        icon: const Icon(Icons.add),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: strings.newDocument,
+                          onPressed: _createDocument,
+                          icon: const Icon(Icons.add),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 Expanded(
@@ -856,36 +867,40 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                     ],
                   ),
                 ),
-                NavigationBar(
-                  height: 68,
-                  labelBehavior:
-                      NavigationDestinationLabelBehavior.onlyShowSelected,
-                  selectedIndex: _smallPaneIndex,
-                  onDestinationSelected: (index) =>
-                      setState(() => _smallPaneIndex = index),
-                  destinations: [
-                    NavigationDestination(
-                      icon: Icon(Icons.folder_open_outlined),
-                      selectedIcon: Icon(Icons.folder_open),
-                      label: strings.documents,
+                if (!keyboardVisible)
+                  SafeArea(
+                    top: false,
+                    child: NavigationBar(
+                      height: 68,
+                      labelBehavior:
+                          NavigationDestinationLabelBehavior.onlyShowSelected,
+                      selectedIndex: _smallPaneIndex,
+                      onDestinationSelected: (index) =>
+                          setState(() => _smallPaneIndex = index),
+                      destinations: [
+                        NavigationDestination(
+                          icon: Icon(Icons.folder_open_outlined),
+                          selectedIcon: Icon(Icons.folder_open),
+                          label: strings.documents,
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.edit_note_outlined),
+                          selectedIcon: Icon(Icons.edit_note),
+                          label: strings.editor,
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.image_outlined),
+                          selectedIcon: Icon(Icons.image),
+                          label: strings.visualContextUtilities,
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.splitscreen_outlined),
+                          selectedIcon: Icon(Icons.splitscreen),
+                          label: strings.editorAndContext,
+                        ),
+                      ],
                     ),
-                    NavigationDestination(
-                      icon: Icon(Icons.edit_note_outlined),
-                      selectedIcon: Icon(Icons.edit_note),
-                      label: strings.editor,
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.image_outlined),
-                      selectedIcon: Icon(Icons.image),
-                      label: strings.visualContextUtilities,
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.splitscreen_outlined),
-                      selectedIcon: Icon(Icons.splitscreen),
-                      label: strings.editorAndContext,
-                    ),
-                  ],
-                ),
+                  ),
               ],
             );
           },
@@ -923,49 +938,6 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
         project.targetLanguage,
         compactToolbar: true,
       );
-      // On narrow phones, two simultaneous panes leave too little vertical
-      // room for either reading or editing. Switch between full-height panes
-      // while preserving both widgets' state in an IndexedStack.
-      if (constraints.maxWidth < 600) {
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SegmentedButton<bool>(
-                      showSelectedIcon: false,
-                      segments: [
-                        ButtonSegment<bool>(
-                          value: false,
-                          icon: const Icon(Icons.edit_note_outlined, size: 18),
-                          label: Text(AppLocalizations.of(context)!.editor),
-                        ),
-                        ButtonSegment<bool>(
-                          value: true,
-                          icon: const Icon(Icons.image_outlined, size: 18),
-                          label: Text(AppLocalizations.of(context)!.viewPage),
-                        ),
-                      ],
-                      selected: {_phoneCombinedShowsVisual},
-                      onSelectionChanged: (selected) => setState(
-                        () => _phoneCombinedShowsVisual = selected.first,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: IndexedStack(
-                index: _phoneCombinedShowsVisual ? 0 : 1,
-                children: [visual, editor],
-              ),
-            ),
-          ],
-        );
-      }
       if (horizontal) {
         return Row(
           children: [
@@ -1255,7 +1227,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
     Project project,
   ) {
     final strings = AppLocalizations.of(context)!;
-    final isWindows = Platform.isWindows;
+    final isWindows = !kIsWeb && Platform.isWindows;
     final focused = segments
         .where((segment) => segment.id == _focusedSegmentId)
         .firstOrNull;
@@ -1929,7 +1901,9 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                                 SizedBox(
                                   width: 180,
                                   child: DropdownButtonFormField<String>(
-                                    key: ValueKey('desktop-status-$_statusFilter'),
+                                    key: ValueKey(
+                                      'desktop-status-$_statusFilter',
+                                    ),
                                     initialValue: _statusFilter,
                                     isExpanded: true,
                                     decoration: InputDecoration(
@@ -2036,43 +2010,45 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                       ? Center(
                           child: SingleChildScrollView(
                             child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.edit_note_outlined, size: 48),
-                              const SizedBox(height: 8),
-                              Text(strings.emptyDocument),
-                              const SizedBox(height: 8),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 24),
-                                child: Text(
-                                  strings.emptyDocumentHint,
-                                  textAlign: TextAlign.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.edit_note_outlined, size: 48),
+                                const SizedBox(height: 8),
+                                Text(strings.emptyDocument),
+                                const SizedBox(height: 8),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                  ),
+                                  child: Text(
+                                    strings.emptyDocumentHint,
+                                    textAlign: TextAlign.center,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                alignment: WrapAlignment.center,
-                                children: [
-                                  _importMenuButton(
-                                    documentId: documentId,
-                                    sourceLanguage: sourceLanguage,
-                                    targetLanguage: targetLanguage,
-                                    disabled: document.taggedXliff != null,
-                                    label: strings.importFile,
-                                  ),
-                                  OutlinedButton.icon(
-                                    onPressed: document.taggedXliff != null
-                                        ? null
-                                        : () => _addSegments(documentId),
-                                    icon: const Icon(Icons.paste_outlined),
-                                    label: Text(strings.pasteText),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    _importMenuButton(
+                                      documentId: documentId,
+                                      sourceLanguage: sourceLanguage,
+                                      targetLanguage: targetLanguage,
+                                      disabled: document.taggedXliff != null,
+                                      label: strings.importFile,
+                                    ),
+                                    OutlinedButton.icon(
+                                      onPressed: document.taggedXliff != null
+                                          ? null
+                                          : () => _addSegments(documentId),
+                                      icon: const Icon(Icons.paste_outlined),
+                                      label: Text(strings.pasteText),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         )
                       : visible.isEmpty
@@ -2087,7 +2063,9 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                                     selectedPage != 'all')
                                   TextButton.icon(
                                     onPressed: () => _clearFilters(documentId),
-                                    icon: const Icon(Icons.filter_alt_off_outlined),
+                                    icon: const Icon(
+                                      Icons.filter_alt_off_outlined,
+                                    ),
                                     label: Text(strings.clearFilters),
                                   ),
                               ],

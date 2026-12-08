@@ -1,5 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+import 'browser_media_store.dart';
 
 part 'kotoba_database.g.dart';
 
@@ -192,6 +195,7 @@ class MediaAssets extends Table {
   TextColumn get storageName => text()();
   TextColumn get sha256 => text()();
   TextColumn get mediaType => text()();
+  TextColumn get sourceKind => text().withDefault(const Constant('unknown'))();
   IntColumn get pageIndex => integer()();
   IntColumn get width => integer()();
   IntColumn get height => integer()();
@@ -416,10 +420,30 @@ class Reviews extends Table {
 class KotobaDatabase extends _$KotobaDatabase {
   KotobaDatabase(super.e);
 
-  KotobaDatabase.open() : super(driftDatabase(name: 'kotoba'));
+  KotobaDatabase.open()
+    : super(
+        driftDatabase(
+          name: 'kotoba',
+          web: DriftWebOptions(
+            sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+            driftWorker: Uri.parse('drift_worker.js'),
+            onResult: (result) {
+              if (result.chosenImplementation ==
+                      WasmStorageImplementation.inMemory ||
+                  result.chosenImplementation ==
+                      WasmStorageImplementation.unsafeIndexedDb) {
+                throw StateError(
+                  'El navegador no ofrece almacenamiento seguro para Kotoba. '
+                  'Usa otro navegador o la aplicación de escritorio.',
+                );
+              }
+            },
+          ),
+        ),
+      );
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -475,9 +499,17 @@ class KotobaDatabase extends _$KotobaDatabase {
       if (from < 9) {
         await m.addColumn(documents, documents.taggedXliff);
       }
+      if (from >= 4 && from < 10) {
+        await m.addColumn(mediaAssets, mediaAssets.sourceKind);
+        await customStatement(
+          "UPDATE media_assets SET source_kind = 'pdf' "
+          "WHERE embedded_text IS NOT NULL",
+        );
+      }
     },
     beforeOpen: (_) async {
       await customStatement('PRAGMA foreign_keys = ON');
+      if (kIsWeb) await BrowserMediaStore(this).initialize();
     },
   );
 

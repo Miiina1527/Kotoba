@@ -1232,8 +1232,10 @@ Future<_PickedResource?> _pickResourceFile(
     throw FormatException(strings.resourceFileTooLarge);
   }
   final bytes = await file.readAsBytes();
-  final text = utf8.decode(bytes, allowMalformed: false);
   final extension = file.name.toLowerCase().split('.').last;
+  final text = extension == 'tmx'
+      ? CatExchange.decodeTmxBytes(bytes)
+      : utf8.decode(bytes, allowMalformed: false);
   final exchangeFormat = switch (extension) {
     'tmx' => CatExchangeFormat.tmx,
     'tbx' => CatExchangeFormat.tbx,

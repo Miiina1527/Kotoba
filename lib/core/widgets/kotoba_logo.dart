@@ -1,7 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 enum LogoProblem { unsupportedFormat, missingOrLarge, invalidPreference }
 
@@ -14,9 +18,39 @@ class AppLogoStore {
   AppLogoStore._();
 
   static final ValueNotifier<String?> path = ValueNotifier(null);
+  static final ValueNotifier<Uint8List?> webImage = ValueNotifier(null);
+  static const _webLogoKey = 'kotoba.logo';
   static Future<void>? _initialization;
 
-  static Future<void> initialize() => _initialization ??= _loadSavedLogo();
+  static Future<void> initialize() =>
+      _initialization ??= kIsWeb ? _loadWebLogo() : _loadSavedLogo();
+
+  static Future<void> setFromBytes(String name, Uint8List bytes) async {
+    final extension = name.split('.').last.toLowerCase();
+    if (!const {'png', 'jpg', 'jpeg', 'webp'}.contains(extension)) {
+      throw const LogoFormatException(
+        LogoProblem.unsupportedFormat,
+        'El logo debe ser PNG, JPG o WebP.',
+      );
+    }
+    if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) {
+      throw const LogoFormatException(
+        LogoProblem.missingOrLarge,
+        'La imagen no existe o supera 20 MB.',
+      );
+    }
+    final preferences = await SharedPreferences.getInstance();
+    if (!await preferences.setString(_webLogoKey, base64Encode(bytes))) {
+      throw StateError('No se pudo guardar el logo.');
+    }
+    webImage.value = bytes;
+  }
+
+  static Future<void> _loadWebLogo() async {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getString(_webLogoKey);
+    if (saved != null) webImage.value = base64Decode(saved);
+  }
 
   static Future<void> setFromFile(String sourcePath) async {
     final source = File(sourcePath);
@@ -46,6 +80,14 @@ class AppLogoStore {
   }
 
   static Future<void> clear() async {
+    if (kIsWeb) {
+      final preferences = await SharedPreferences.getInstance();
+      if (!await preferences.remove(_webLogoKey)) {
+        throw StateError('No se pudo eliminar el logo.');
+      }
+      webImage.value = null;
+      return;
+    }
     final directory = await _brandingDirectory();
     final marker = File('${directory.path}${Platform.pathSeparator}logo.txt');
     if (await marker.exists()) {
@@ -91,21 +133,34 @@ class KotobaLogo extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<String?>(
-    valueListenable: AppLogoStore.path,
-    builder: (context, customPath, _) {
-      if (customPath != null) {
-        return Image.file(
-          File(customPath),
-          width: size,
-          height: size,
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) => _fallback(),
+  Widget build(BuildContext context) => kIsWeb
+      ? ValueListenableBuilder<Uint8List?>(
+          valueListenable: AppLogoStore.webImage,
+          builder: (context, bytes, _) => bytes == null
+              ? _fallback()
+              : Image.memory(
+                  bytes,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => _fallback(),
+                ),
+        )
+      : ValueListenableBuilder<String?>(
+          valueListenable: AppLogoStore.path,
+          builder: (context, customPath, _) {
+            if (customPath != null) {
+              return Image.file(
+                File(customPath),
+                width: size,
+                height: size,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => _fallback(),
+              );
+            }
+            return _fallback();
+          },
         );
-      }
-      return _fallback();
-    },
-  );
 
   Widget _fallback() => SizedBox.square(
     dimension: size,

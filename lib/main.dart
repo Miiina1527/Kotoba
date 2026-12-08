@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -15,7 +14,7 @@ Future<void> main() async {
   await pdfrxFlutterInitialize();
   await AppLogoStore.initialize();
   await AppLocaleStore.initialize();
-  if (Platform.isAndroid) {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     await SystemChrome.setPreferredOrientations(kotobaAndroidOrientations);
   }
   runApp(const ProviderScope(child: KotobaApp()));

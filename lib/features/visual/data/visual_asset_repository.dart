@@ -12,6 +12,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/kotoba_database.dart';
+import '../../../core/database/browser_media_store.dart';
 import 'visual_problem.dart';
 import 'pdf_embedded_text.dart';
 
@@ -134,7 +135,7 @@ class VisualAssetRepository {
 
     Directory? pdfTempDirectory;
     try {
-      if (isPdf) {
+      if (isPdf && !kIsWeb) {
         pdfTempDirectory = await (await _supportDirectory()).createTemp(
           'kotoba_pdf_',
         );
@@ -163,7 +164,7 @@ class VisualAssetRepository {
           ? await _extractPdfPages(
               bytes,
               fileName,
-              pdfTempDirectory!,
+              pdfTempDirectory,
               onProgress,
             )
           : [_VisualPage(fileName: fileName, bytes: bytes)];
@@ -251,12 +252,17 @@ class VisualAssetRepository {
         );
       }
 
-      final storageDirectory = Directory(
-        '${(await _supportDirectory()).path}${Platform.pathSeparator}kotoba_media',
-      );
-      await storageDirectory.create(recursive: true);
+      final storageDirectory = kIsWeb
+          ? null
+          : Directory(
+              '${(await _supportDirectory()).path}${Platform.pathSeparator}kotoba_media',
+            );
+      if (storageDirectory != null) {
+        await storageDirectory.create(recursive: true);
+      }
       final writtenFiles = <File>[];
       final records = <MediaAssetsCompanion>[];
+      final browserFiles = <String, Uint8List>{};
       final now = DateTime.now().toUtc().millisecondsSinceEpoch;
       final existingAssets = await assetsForDocument(documentId);
       final firstPageIndex =
@@ -276,15 +282,19 @@ class VisualAssetRepository {
           final page = pagesToWrite[index];
           final id = _uuid.v4();
           final storageName = '$id.${page.extension}';
-          final file = File(
-            '${storageDirectory.path}${Platform.pathSeparator}$storageName',
-          );
-          final temporary = File('${file.path}.part');
           final pageBytes = page.bytes ?? await page.file!.readAsBytes();
-          writtenFiles.add(temporary);
-          await temporary.writeAsBytes(pageBytes, flush: true);
-          await temporary.rename(file.path);
-          writtenFiles.add(file);
+          if (storageDirectory == null) {
+            browserFiles[id] = pageBytes;
+          } else {
+            final file = File(
+              '${storageDirectory.path}${Platform.pathSeparator}$storageName',
+            );
+            final temporary = File('${file.path}.part');
+            writtenFiles.add(temporary);
+            await temporary.writeAsBytes(pageBytes, flush: true);
+            await temporary.rename(file.path);
+            writtenFiles.add(file);
+          }
           records.add(
             MediaAssetsCompanion.insert(
               id: id,
@@ -295,6 +305,7 @@ class VisualAssetRepository {
               sha256: page.hash,
               mediaType:
                   'image/${page.extension == 'jpg' ? 'jpeg' : page.extension}',
+              sourceKind: Value(isPdf ? 'pdf' : 'image'),
               pageIndex: firstPageIndex + index,
               width: page.width,
               height: page.height,
@@ -310,6 +321,10 @@ class VisualAssetRepository {
         );
         await db.transaction(() async {
           await db.batch((batch) => batch.insertAll(db.mediaAssets, records));
+          final store = BrowserMediaStore(db);
+          for (final entry in browserFiles.entries) {
+            await store.write(entry.key, entry.value);
+          }
         });
       } catch (error) {
         try {
@@ -454,6 +469,12 @@ class VisualAssetRepository {
   }
 
   Future<void> deleteAsset(MediaAsset asset) async {
+    if (kIsWeb) {
+      await (db.delete(
+        db.mediaAssets,
+      )..where((item) => item.id.equals(asset.id))).go();
+      return;
+    }
     final storageDirectory = Directory(
       '${(await _supportDirectory()).path}${Platform.pathSeparator}kotoba_media',
     );
@@ -698,6 +719,11 @@ class VisualAssetRepository {
         '${Platform.pathSeparator}${asset.storageName}';
   }
 
+  Future<Uint8List> readAssetBytes(MediaAsset asset) async {
+    if (kIsWeb) return BrowserMediaStore(db).read(asset.id);
+    return File(await managedPath(asset)).readAsBytes();
+  }
+
   static String? _cleanOptional(String? value) {
     final trimmed = value?.trim();
     return trimmed == null || trimmed.isEmpty ? null : trimmed;
@@ -707,7 +733,7 @@ class VisualAssetRepository {
 Future<List<_VisualPage>> _extractPdfPages(
   Uint8List bytes,
   String fileName,
-  Directory outputDirectory,
+  Directory? outputDirectory,
   void Function(VisualImportPhase phase, int? current, int? total)? onProgress,
 ) async {
   final document = await PdfDocument.openData(bytes, sourceName: fileName);
@@ -728,6 +754,7 @@ Future<List<_VisualPage>> _extractPdfPages(
         ? fileName.substring(0, fileName.lastIndexOf('.'))
         : fileName;
     final pages = <_VisualPage>[];
+    var totalBytes = 0;
     for (final page in document.pages) {
       onProgress?.call(
         VisualImportPhase.extractingPdf,
@@ -794,16 +821,24 @@ Future<List<_VisualPage>> _extractPdfPages(
             value: '${page.pageNumber}',
           );
         }
+        totalBytes += encoded.length;
+        if (totalBytes > VisualAssetRepository.maxTotalPageBytes) {
+          throw const VisualFormatException(
+            VisualProblemKind.totalPagesSize,
+            'Las paginas descomprimidas superan el limite de 512 MB.',
+          );
+        }
         final pageName =
             '$stem-page-${page.pageNumber.toString().padLeft(4, '0')}.png';
-        final pageFile = File(
-          '${outputDirectory.path}${Platform.pathSeparator}$pageName',
-        );
-        await pageFile.writeAsBytes(encoded, flush: true);
+        final pageFile = outputDirectory == null
+            ? null
+            : File('${outputDirectory.path}${Platform.pathSeparator}$pageName');
+        if (pageFile != null) await pageFile.writeAsBytes(encoded, flush: true);
         pages.add(
           _VisualPage(
             fileName: pageName,
             file: pageFile,
+            bytes: pageFile == null ? encoded : null,
             extension: 'png',
             embeddedText: embeddedText,
           ),

@@ -1,12 +1,65 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotoba/core/database/kotoba_database.dart';
 import 'package:kotoba/features/projects/data/project_repository.dart';
 
 void main() {
+  test('migra origen de páginas PDF conocidas desde v9', () async {
+    final directory = await Directory.systemTemp.createTemp('kotoba-v9-');
+    final file = File('${directory.path}${Platform.pathSeparator}test.sqlite');
+    try {
+      final old = KotobaDatabase(NativeDatabase(file));
+      final projectId = await ProjectRepository(old).create(
+        name: 'Proyecto anterior',
+        sourceLanguage: 'en',
+        targetLanguage: 'es',
+      );
+      final document = await old.select(old.documents).getSingle();
+      for (final (index, embeddedText) in [
+        (0, '[{"text":"PDF"}]'),
+        (1, null),
+      ]) {
+        await old
+            .into(old.mediaAssets)
+            .insert(
+              MediaAssetsCompanion.insert(
+                id: 'asset-$index',
+                projectId: projectId,
+                documentId: Value(document.id),
+                originalName: 'page-$index.png',
+                storageName: 'page-$index.png',
+                sha256: 'hash-$index',
+                mediaType: 'image/png',
+                pageIndex: index,
+                width: 10,
+                height: 10,
+                embeddedText: Value(embeddedText),
+                createdAt: 1,
+              ),
+            );
+      }
+      await old.customStatement(
+        'ALTER TABLE media_assets DROP COLUMN source_kind',
+      );
+      await old.customStatement('PRAGMA user_version = 9');
+      await old.close();
+      final upgraded = KotobaDatabase(NativeDatabase(file));
+      try {
+        final assets = await (upgraded.select(
+          upgraded.mediaAssets,
+        )..orderBy([(asset) => OrderingTerm.asc(asset.pageIndex)])).get();
+        expect(assets.map((asset) => asset.sourceKind), ['pdf', 'unknown']);
+      } finally {
+        await upgraded.close();
+      }
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+
   test('migra v7 y conserva el contorno', () async {
     final directory = await Directory.systemTemp.createTemp('kotoba-v7-');
     final file = File('${directory.path}${Platform.pathSeparator}test.sqlite');
@@ -52,6 +105,9 @@ void main() {
           );
       await old.customStatement(
         'ALTER TABLE media_assets DROP COLUMN embedded_text',
+      );
+      await old.customStatement(
+        'ALTER TABLE media_assets DROP COLUMN source_kind',
       );
       await old.customStatement(
         'ALTER TABLE documents DROP COLUMN tagged_xliff',
@@ -126,6 +182,9 @@ void main() {
         'ALTER TABLE media_assets DROP COLUMN embedded_text',
       );
       await old.customStatement(
+        'ALTER TABLE media_assets DROP COLUMN source_kind',
+      );
+      await old.customStatement(
         'ALTER TABLE documents DROP COLUMN tagged_xliff',
       );
       await old.customStatement('PRAGMA user_version = 6');
@@ -162,6 +221,9 @@ void main() {
         targetLanguage: 'es',
       );
       final id = (await old.select(old.documents).getSingle()).id;
+      await old.customStatement(
+        'ALTER TABLE media_assets DROP COLUMN source_kind',
+      );
       await old.customStatement(
         'ALTER TABLE documents DROP COLUMN tagged_xliff',
       );

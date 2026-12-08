@@ -93,8 +93,12 @@ void main() {
           )..where((row) => row.id.equals(assets.first.id))).write(
             const MediaAssetsCompanion(
               embeddedText: Value('[{"text":"Native text","box":[0,0,2,2]}]'),
+              sourceKind: Value('pdf'),
             ),
           );
+          await (db.update(db.mediaAssets)
+                ..where((row) => row.id.equals(assets.last.id)))
+              .write(const MediaAssetsCompanion(sourceKind: Value('pdf')));
           final ocr = FakeOcr();
           await tester.pumpWidget(
             ProviderScope(
@@ -145,10 +149,13 @@ void main() {
             segments.first.sourceText,
             useEmbedded ? 'Native text' : 'こんにちは',
           );
-          // OCR keeps page/bounds metadata but does not fabricate editable
-          // lettering regions from recognition boxes.
-          expect(await db.select(db.segmentVisualLinks).get(), isEmpty);
-          expect(await db.select(db.visualRegions).get(), isEmpty);
+          expect(await db.select(db.segmentVisualLinks).get(), hasLength(2));
+          final regions = await db.select(db.visualRegions).get();
+          expect(regions, hasLength(2));
+          expect(
+            regions.every((region) => region.name!.startsWith('PDF ')),
+            isTrue,
+          );
           expect(segments.first.metadata, contains('"ocr"'));
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump(const Duration(milliseconds: 1));
@@ -156,6 +163,186 @@ void main() {
       );
     }
   }
+
+  testWidgets('cambiar de página no vuelve al globo enfocado', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final db = KotobaDatabase(NativeDatabase.memory());
+    final directory = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('kotoba-page-switch-'),
+    ))!;
+    addTearDown(() async {
+      await db.close();
+      await directory.delete(recursive: true);
+    });
+    final projectId = await ProjectRepository(
+      db,
+    ).create(name: 'Pages', sourceLanguage: 'en', targetLanguage: 'es');
+    final documentId = (await db.select(db.documents).getSingle()).id;
+    final visuals = VisualAssetRepository(
+      db,
+      supportDirectory: () async => directory,
+    );
+    for (var index = 0; index < 2; index++) {
+      final picture = image.Image(width: 20, height: 20);
+      image.fill(picture, color: image.ColorRgb8(index * 100, 0, 0));
+      await tester.runAsync(
+        () => visuals.importFile(
+          projectId: projectId,
+          documentId: documentId,
+          fileName: 'page-$index.png',
+          bytes: Uint8List.fromList(image.encodePng(picture)),
+        ),
+      );
+    }
+    final assets = await visuals.assetsForDocument(documentId);
+    await SegmentRepository(db).addSegments(documentId, ['First']);
+    final segment = await db.select(db.segments).getSingle();
+    final region = await visuals.createRegion(
+      assetId: assets.first.id,
+      left: .1,
+      top: .1,
+      width: .5,
+      height: .5,
+    );
+    await visuals.setSegmentsForRegion(region, [segment.id]);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          visualAssetRepositoryProvider.overrideWithValue(visuals),
+        ],
+        child: MaterialApp(
+          locale: const Locale('es'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: VisualContextDialog(
+              projectId: projectId,
+              documentId: documentId,
+              segments: [segment],
+              focusedSegmentId: segment.id,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1. page-0.png'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2. page-1.png').last);
+    await tester.pumpAndSettle();
+    expect(find.text('2. page-1.png'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('muestra varios globos y actualiza las traducciones', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final db = KotobaDatabase(NativeDatabase.memory());
+    final directory = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('kotoba-overlays-'),
+    ))!;
+    addTearDown(() async {
+      await db.close();
+      await directory.delete(recursive: true);
+    });
+    final projectId = await ProjectRepository(
+      db,
+    ).create(name: 'Tomo', sourceLanguage: 'en', targetLanguage: 'es');
+    final documentId = (await db.select(db.documents).getSingle()).id;
+    final visuals = VisualAssetRepository(
+      db,
+      supportDirectory: () async => directory,
+    );
+    final picture = image.Image(width: 500, height: 500);
+    image.fill(picture, color: image.ColorRgb8(255, 255, 255));
+    final asset = (await tester.runAsync(
+      () => visuals.importFile(
+        projectId: projectId,
+        documentId: documentId,
+        fileName: 'page.png',
+        bytes: Uint8List.fromList(image.encodePng(picture)),
+      ),
+    ))!.single;
+    final repository = SegmentRepository(db);
+    await repository.importSegments(documentId, const [
+      SegmentImportRow(source: 'First', translation: 'Primero'),
+      SegmentImportRow(source: 'Second', translation: ''),
+    ], provenance: 'test');
+    var segments = await db.select(db.segments).get();
+    for (var index = 0; index < segments.length; index++) {
+      final region = await visuals.createRegion(
+        assetId: asset.id,
+        left: .1,
+        top: .1 + index * .4,
+        width: .7,
+        height: .3,
+      );
+      await visuals.setSegmentsForRegion(region, [segments[index].id]);
+    }
+
+    Widget screen() => ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        visualAssetRepositoryProvider.overrideWithValue(visuals),
+      ],
+      child: MaterialApp(
+        locale: const Locale('es'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: VisualContextDialog(
+            projectId: projectId,
+            documentId: documentId,
+            segments: segments,
+          ),
+        ),
+      ),
+    );
+    final overlays = find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          widget.painter.runtimeType.toString() == '_TranslationPainter',
+    );
+    await tester.pumpWidget(screen());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Superponer traducciones vinculadas'));
+    for (
+      var attempt = 0;
+      attempt < 20 && overlays.evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    expect(overlays, findsOneWidget);
+    await repository.updateDraft(segments.last.id, 'Segundo');
+    segments = await db.select(db.segments).get();
+    await tester.pumpWidget(screen());
+    for (
+      var attempt = 0;
+      attempt < 20 && overlays.evaluate().length < 2;
+      attempt++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    expect(overlays, findsNWidgets(2));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
 
   testWidgets('dibuja y conserva una región de forma libre', (tester) async {
     tester.view.physicalSize = const Size(1200, 900);
@@ -429,6 +616,27 @@ void main() {
       );
       expect(pageImage, findsOneWidget);
       expect(tester.getSize(pageImage).height, greaterThan(180));
+      final initialRect = tester.getRect(pageImage);
+      for (var index = 0; index < 5; index++) {
+        await tester.tap(find.byTooltip('Ampliar zoom'));
+        await tester.pump();
+      }
+      final zoomedRect = tester.getRect(pageImage);
+      expect(zoomedRect.height, greaterThan(initialRect.height * 2));
+      expect((zoomedRect.center - initialRect.center).distance, lessThan(1));
+      final viewer = find.byType(InteractiveViewer);
+      final gesture = await tester.startGesture(tester.getCenter(viewer));
+      await gesture.moveBy(const Offset(0, -30));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -100));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -50));
+      await tester.pump();
+      await gesture.up();
+      expect(tester.getRect(pageImage).top, lessThan(zoomedRect.top));
+      await tester.tap(find.byTooltip('Ajustar al visor'));
+      await tester.pump();
+      expect(tester.getRect(pageImage).center, initialRect.center);
       await tester.tap(find.byTooltip('Globos y segmentos'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Ver página'), findsOneWidget);

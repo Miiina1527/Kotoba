@@ -1549,7 +1549,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ocrUnavailablePlatforms =>
-      'The files were imported, but OCR is available only on Windows and Android.';
+      'The files were imported, but OCR is available only on Windows, Android, and web.';
 
   @override
   String get extractingPageText => 'Extracting page text';
@@ -2733,7 +2733,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localeWriteFailed => 'Could not save the preference.';
 
   @override
-  String get visualOcrUnsupported => 'OCR is available on Windows and Android.';
+  String get visualOcrUnsupported =>
+      'OCR is available on Windows, Android, and web.';
+
+  @override
+  String visualOcrLanguageUnsupported(String language) {
+    return 'Web OCR does not support the source language: $language.';
+  }
 
   @override
   String get operationImport => 'import';

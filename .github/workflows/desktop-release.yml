@@ -10,6 +10,11 @@ on:
         description: Existing version tag to build
         required: true
         type: string
+      pages_only:
+        description: Deploy current main to Pages without creating a desktop release
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -39,6 +44,7 @@ jobs:
 
   build:
     needs: version
+    if: ${{ !inputs.pages_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -128,3 +134,76 @@ jobs:
           options=(--draft --verify-tag --title "$TAG" --generate-notes)
           if [[ "$TAG" == *-* ]]; then options+=(--prerelease); fi
           gh release create "$TAG" dist/* "${options[@]}"
+
+  pages:
+    needs: version
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}app/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.pages_only && 'main' || format('refs/tags/{0}', inputs.tag || github.ref_name) }}
+          fetch-depth: 0
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Test web-related storage and visual features
+        run: >-
+          flutter test
+          test/cat_exchange_test.dart
+          test/project_backup_repository_test.dart
+          test/visual_asset_repository_test.dart
+          test/visual_ocr_import_test.dart
+          test/visual_region_migration_test.dart
+          test/visual_polygon_editor_test.dart
+          test/magnetic_lasso_test.dart
+          test/visual_pdf_export_test.dart
+      - name: Test localized OCR errors
+        run: flutter test test/app_localization_test.dart --plain-name "localiza idiomas no disponibles para OCR web"
+      - name: Test mobile workspace
+        run: >-
+          flutter test test/mobile_workspace_layout_test.dart
+          --name "vista vertical muestra contexto y editor juntos|teclado horizontal deja más espacio al editor"
+      - name: Prepare local OCR assets
+        run: bash tool/prepare_web_ocr.sh
+      - run: flutter build web --release --base-href /Kotoba/app/
+      - name: Preserve privacy policy and package app
+        run: |
+          mkdir -p build/pages/app
+          cp -a docs/. build/pages/
+          cp -a build/web/. build/pages/app/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/pages
+      - name: Check current version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          version=$(awk '/^version: / { print $2; exit }' pubspec.yaml)
+          current=$(git show origin/main:pubspec.yaml | awk '/^version: / { print $2; exit }')
+          if [[ -z "$version" || "$version" != "$current" ]]; then
+            echo "::error::Not deploying $version: main now specifies $current."
+            exit 1
+          fi
+          if [[ "$TAG" != "v$version" && "$TAG" != "v${version%%+*}" ]]; then
+            echo "::error::Tag $TAG does not match the current version $version."
+            exit 1
+          fi
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

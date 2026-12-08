@@ -20,6 +20,7 @@ class SegmentImportRow {
     this.notes = const [],
     this.character,
     this.boundingBox,
+    this.visibleBoundingBoxRegion = false,
     this.importedColumns = const [],
   });
 
@@ -30,6 +31,7 @@ class SegmentImportRow {
   final List<String> notes;
   final String? character;
   final ({double x, double y, double width, double height})? boundingBox;
+  final bool visibleBoundingBoxRegion;
   final List<String> importedColumns;
 }
 
@@ -231,7 +233,9 @@ class SegmentRepository {
                   VisualRegionsCompanion.insert(
                     id: regionId,
                     assetId: asset.id,
-                    name: Value('OCR ${item.index + 1}'),
+                    name: Value(
+                      '${row.visibleBoundingBoxRegion ? 'PDF' : 'OCR'} ${item.index + 1}',
+                    ),
                     left: box.x,
                     top: box.y,
                     width: box.width,

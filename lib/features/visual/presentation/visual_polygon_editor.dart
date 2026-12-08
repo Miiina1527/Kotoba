@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -10,14 +11,16 @@ import 'visual_import_localization.dart';
 class VisualPolygonEditor extends StatefulWidget {
   const VisualPolygonEditor({
     super.key,
-    required this.imagePath,
+    this.imagePath,
+    this.imageBytes,
     required this.imageWidth,
     required this.imageHeight,
     required this.points,
     required this.onSave,
-  });
+  }) : assert(imagePath != null || imageBytes != null);
 
-  final String imagePath;
+  final String? imagePath;
+  final Uint8List? imageBytes;
   final int imageWidth;
   final int imageHeight;
   final List<Offset> points;
@@ -217,8 +220,10 @@ class _VisualPolygonEditorState extends State<VisualPolygonEditor> {
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
-                                  Image.file(
-                                    File(widget.imagePath),
+                                  Image(
+                                    image: widget.imageBytes != null
+                                        ? MemoryImage(widget.imageBytes!)
+                                        : FileImage(File(widget.imagePath!)),
                                     fit: BoxFit.fill,
                                     errorBuilder:
                                         (context, error, stackTrace) => Center(

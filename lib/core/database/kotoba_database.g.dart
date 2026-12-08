@@ -5359,6 +5359,18 @@ class $MediaAssetsTable extends MediaAssets
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _sourceKindMeta = const VerificationMeta(
+    'sourceKind',
+  );
+  @override
+  late final GeneratedColumn<String> sourceKind = GeneratedColumn<String>(
+    'source_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('unknown'),
+  );
   static const VerificationMeta _pageIndexMeta = const VerificationMeta(
     'pageIndex',
   );
@@ -5419,6 +5431,7 @@ class $MediaAssetsTable extends MediaAssets
     storageName,
     sha256,
     mediaType,
+    sourceKind,
     pageIndex,
     width,
     height,
@@ -5493,6 +5506,12 @@ class $MediaAssetsTable extends MediaAssets
       );
     } else if (isInserting) {
       context.missing(_mediaTypeMeta);
+    }
+    if (data.containsKey('source_kind')) {
+      context.handle(
+        _sourceKindMeta,
+        sourceKind.isAcceptableOrUnknown(data['source_kind']!, _sourceKindMeta),
+      );
     }
     if (data.containsKey('page_index')) {
       context.handle(
@@ -5572,6 +5591,10 @@ class $MediaAssetsTable extends MediaAssets
         DriftSqlType.string,
         data['${effectivePrefix}media_type'],
       )!,
+      sourceKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_kind'],
+      )!,
       pageIndex: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}page_index'],
@@ -5609,6 +5632,7 @@ class MediaAsset extends DataClass implements Insertable<MediaAsset> {
   final String storageName;
   final String sha256;
   final String mediaType;
+  final String sourceKind;
   final int pageIndex;
   final int width;
   final int height;
@@ -5622,6 +5646,7 @@ class MediaAsset extends DataClass implements Insertable<MediaAsset> {
     required this.storageName,
     required this.sha256,
     required this.mediaType,
+    required this.sourceKind,
     required this.pageIndex,
     required this.width,
     required this.height,
@@ -5640,6 +5665,7 @@ class MediaAsset extends DataClass implements Insertable<MediaAsset> {
     map['storage_name'] = Variable<String>(storageName);
     map['sha256'] = Variable<String>(sha256);
     map['media_type'] = Variable<String>(mediaType);
+    map['source_kind'] = Variable<String>(sourceKind);
     map['page_index'] = Variable<int>(pageIndex);
     map['width'] = Variable<int>(width);
     map['height'] = Variable<int>(height);
@@ -5661,6 +5687,7 @@ class MediaAsset extends DataClass implements Insertable<MediaAsset> {
       storageName: Value(storageName),
       sha256: Value(sha256),
       mediaType: Value(mediaType),
+      sourceKind: Value(sourceKind),
       pageIndex: Value(pageIndex),
       width: Value(width),
       height: Value(height),
@@ -5684,6 +5711,7 @@ class MediaAsset extends DataClass implements Insertable<MediaAsset> {
       storageName: serializer.fromJson<String>(json['storageName']),
       sha256: serializer.fromJson<String>(json['sha256']),
       mediaType: serializer.fromJson<String>(json['mediaType']),
+      sourceKind: serializer.fromJson<String>(json['sourceKind']),
       pageIndex: serializer.fromJson<int>(json['pageIndex']),
       width: serializer.fromJson<int>(json['width']),
       height: serializer.fromJson<int>(json['height']),
@@ -5702,6 +5730,7 @@ class MediaAsset extends DataClass implements Insertable<MediaAsset> {
       'storageName': serializer.toJson<String>(storageName),
       'sha256': serializer.toJson<String>(sha256),
       'mediaType': serializer.toJson<String>(mediaType),
+      'sourceKind': serializer.toJson<String>(sourceKind),
       'pageIndex': serializer.toJson<int>(pageIndex),
       'width': serializer.toJson<int>(width),
       'height': serializer.toJson<int>(height),
@@ -5718,6 +5747,7 @@ class MediaAsset extends DataClass implements Insertable<MediaAsset> {
     String? storageName,
     String? sha256,
     String? mediaType,
+    String? sourceKind,
     int? pageIndex,
     int? width,
     int? height,
@@ -5731,6 +5761,7 @@ class MediaAsset extends DataClass implements Insertable<MediaAsset> {
     storageName: storageName ?? this.storageName,
     sha256: sha256 ?? this.sha256,
     mediaType: mediaType ?? this.mediaType,
+    sourceKind: sourceKind ?? this.sourceKind,
     pageIndex: pageIndex ?? this.pageIndex,
     width: width ?? this.width,
     height: height ?? this.height,
@@ -5752,6 +5783,9 @@ class MediaAsset extends DataClass implements Insertable<MediaAsset> {
           : this.storageName,
       sha256: data.sha256.present ? data.sha256.value : this.sha256,
       mediaType: data.mediaType.present ? data.mediaType.value : this.mediaType,
+      sourceKind: data.sourceKind.present
+          ? data.sourceKind.value
+          : this.sourceKind,
       pageIndex: data.pageIndex.present ? data.pageIndex.value : this.pageIndex,
       width: data.width.present ? data.width.value : this.width,
       height: data.height.present ? data.height.value : this.height,
@@ -5772,6 +5806,7 @@ class MediaAsset extends DataClass implements Insertable<MediaAsset> {
           ..write('storageName: $storageName, ')
           ..write('sha256: $sha256, ')
           ..write('mediaType: $mediaType, ')
+          ..write('sourceKind: $sourceKind, ')
           ..write('pageIndex: $pageIndex, ')
           ..write('width: $width, ')
           ..write('height: $height, ')
@@ -5790,6 +5825,7 @@ class MediaAsset extends DataClass implements Insertable<MediaAsset> {
     storageName,
     sha256,
     mediaType,
+    sourceKind,
     pageIndex,
     width,
     height,
@@ -5807,6 +5843,7 @@ class MediaAsset extends DataClass implements Insertable<MediaAsset> {
           other.storageName == this.storageName &&
           other.sha256 == this.sha256 &&
           other.mediaType == this.mediaType &&
+          other.sourceKind == this.sourceKind &&
           other.pageIndex == this.pageIndex &&
           other.width == this.width &&
           other.height == this.height &&
@@ -5822,6 +5859,7 @@ class MediaAssetsCompanion extends UpdateCompanion<MediaAsset> {
   final Value<String> storageName;
   final Value<String> sha256;
   final Value<String> mediaType;
+  final Value<String> sourceKind;
   final Value<int> pageIndex;
   final Value<int> width;
   final Value<int> height;
@@ -5836,6 +5874,7 @@ class MediaAssetsCompanion extends UpdateCompanion<MediaAsset> {
     this.storageName = const Value.absent(),
     this.sha256 = const Value.absent(),
     this.mediaType = const Value.absent(),
+    this.sourceKind = const Value.absent(),
     this.pageIndex = const Value.absent(),
     this.width = const Value.absent(),
     this.height = const Value.absent(),
@@ -5851,6 +5890,7 @@ class MediaAssetsCompanion extends UpdateCompanion<MediaAsset> {
     required String storageName,
     required String sha256,
     required String mediaType,
+    this.sourceKind = const Value.absent(),
     required int pageIndex,
     required int width,
     required int height,
@@ -5875,6 +5915,7 @@ class MediaAssetsCompanion extends UpdateCompanion<MediaAsset> {
     Expression<String>? storageName,
     Expression<String>? sha256,
     Expression<String>? mediaType,
+    Expression<String>? sourceKind,
     Expression<int>? pageIndex,
     Expression<int>? width,
     Expression<int>? height,
@@ -5890,6 +5931,7 @@ class MediaAssetsCompanion extends UpdateCompanion<MediaAsset> {
       if (storageName != null) 'storage_name': storageName,
       if (sha256 != null) 'sha256': sha256,
       if (mediaType != null) 'media_type': mediaType,
+      if (sourceKind != null) 'source_kind': sourceKind,
       if (pageIndex != null) 'page_index': pageIndex,
       if (width != null) 'width': width,
       if (height != null) 'height': height,
@@ -5907,6 +5949,7 @@ class MediaAssetsCompanion extends UpdateCompanion<MediaAsset> {
     Value<String>? storageName,
     Value<String>? sha256,
     Value<String>? mediaType,
+    Value<String>? sourceKind,
     Value<int>? pageIndex,
     Value<int>? width,
     Value<int>? height,
@@ -5922,6 +5965,7 @@ class MediaAssetsCompanion extends UpdateCompanion<MediaAsset> {
       storageName: storageName ?? this.storageName,
       sha256: sha256 ?? this.sha256,
       mediaType: mediaType ?? this.mediaType,
+      sourceKind: sourceKind ?? this.sourceKind,
       pageIndex: pageIndex ?? this.pageIndex,
       width: width ?? this.width,
       height: height ?? this.height,
@@ -5955,6 +5999,9 @@ class MediaAssetsCompanion extends UpdateCompanion<MediaAsset> {
     if (mediaType.present) {
       map['media_type'] = Variable<String>(mediaType.value);
     }
+    if (sourceKind.present) {
+      map['source_kind'] = Variable<String>(sourceKind.value);
+    }
     if (pageIndex.present) {
       map['page_index'] = Variable<int>(pageIndex.value);
     }
@@ -5986,6 +6033,7 @@ class MediaAssetsCompanion extends UpdateCompanion<MediaAsset> {
           ..write('storageName: $storageName, ')
           ..write('sha256: $sha256, ')
           ..write('mediaType: $mediaType, ')
+          ..write('sourceKind: $sourceKind, ')
           ..write('pageIndex: $pageIndex, ')
           ..write('width: $width, ')
           ..write('height: $height, ')
@@ -17476,6 +17524,7 @@ typedef $$MediaAssetsTableCreateCompanionBuilder =
       required String storageName,
       required String sha256,
       required String mediaType,
+      Value<String> sourceKind,
       required int pageIndex,
       required int width,
       required int height,
@@ -17492,6 +17541,7 @@ typedef $$MediaAssetsTableUpdateCompanionBuilder =
       Value<String> storageName,
       Value<String> sha256,
       Value<String> mediaType,
+      Value<String> sourceKind,
       Value<int> pageIndex,
       Value<int> width,
       Value<int> height,
@@ -17588,6 +17638,11 @@ class $$MediaAssetsTableFilterComposer
 
   ColumnFilters<String> get mediaType => $composableBuilder(
     column: $table.mediaType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceKind => $composableBuilder(
+    column: $table.sourceKind,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -17722,6 +17777,11 @@ class $$MediaAssetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sourceKind => $composableBuilder(
+    column: $table.sourceKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get pageIndex => $composableBuilder(
     column: $table.pageIndex,
     builder: (column) => ColumnOrderings(column),
@@ -17821,6 +17881,11 @@ class $$MediaAssetsTableAnnotationComposer
 
   GeneratedColumn<String> get mediaType =>
       $composableBuilder(column: $table.mediaType, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceKind => $composableBuilder(
+    column: $table.sourceKind,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get pageIndex =>
       $composableBuilder(column: $table.pageIndex, builder: (column) => column);
@@ -17950,6 +18015,7 @@ class $$MediaAssetsTableTableManager
                 Value<String> storageName = const Value.absent(),
                 Value<String> sha256 = const Value.absent(),
                 Value<String> mediaType = const Value.absent(),
+                Value<String> sourceKind = const Value.absent(),
                 Value<int> pageIndex = const Value.absent(),
                 Value<int> width = const Value.absent(),
                 Value<int> height = const Value.absent(),
@@ -17964,6 +18030,7 @@ class $$MediaAssetsTableTableManager
                 storageName: storageName,
                 sha256: sha256,
                 mediaType: mediaType,
+                sourceKind: sourceKind,
                 pageIndex: pageIndex,
                 width: width,
                 height: height,
@@ -17980,6 +18047,7 @@ class $$MediaAssetsTableTableManager
                 required String storageName,
                 required String sha256,
                 required String mediaType,
+                Value<String> sourceKind = const Value.absent(),
                 required int pageIndex,
                 required int width,
                 required int height,
@@ -17994,6 +18062,7 @@ class $$MediaAssetsTableTableManager
                 storageName: storageName,
                 sha256: sha256,
                 mediaType: mediaType,
+                sourceKind: sourceKind,
                 pageIndex: pageIndex,
                 width: width,
                 height: height,

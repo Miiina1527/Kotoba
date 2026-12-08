@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -121,6 +122,8 @@ Future<void> extractVisualSegments(
           }
           final detected = useEmbeddedText && asset.embeddedText != null
               ? decodePdfTextLines(asset.embeddedText!)
+              : kIsWeb
+              ? await ocr!.recognizeBytes(await visuals.readAssetBytes(asset))
               : await ocr!.recognize(await visuals.managedPath(asset));
           for (final item in detected) {
             final box = item.boundingBox;
@@ -158,7 +161,7 @@ Future<void> extractVisualSegments(
   });
   if (!context.mounted) return;
   if (drafts.isEmpty) {
-    final hint = Platform.isWindows
+    final hint = !kIsWeb && Platform.isWindows
         ? strings.ocrCheckWindowsLanguage
         : strings.ocrCheckSource;
     final hasErrors = errors.isNotEmpty;
@@ -192,6 +195,10 @@ Future<void> extractVisualSegments(
     builder: (_) => VisualOcrReviewDialog(drafts: drafts, pageErrors: errors),
   );
   if (reviewed == null || !context.mounted) return;
+  final pdfPages = {
+    for (final asset in assets)
+      if (asset.sourceKind == 'pdf') (asset.documentId, asset.pageIndex),
+  };
   final rows = <String, List<SegmentImportRow>>{};
   for (final draft in reviewed) {
     if (draft.source.trim().isEmpty) continue;
@@ -200,11 +207,10 @@ Future<void> extractVisualSegments(
         .add(
           SegmentImportRow(
             source: draft.source.trim(),
-            // OCR bounding boxes are observation metadata, not lettering
-            // regions. Auto-creating them used to paint over the original art
-            // and clip translations in narrow boxes. Manual regions remain
-            // available in the visual editor.
-            boundingBox: null,
+            boundingBox: pdfPages.contains((draft.documentId, draft.pageIndex))
+                ? draft.boundingBox
+                : null,
+            visibleBoundingBoxRegion: true,
             metadata: {
               'page': draft.pageIndex + 1,
               if (draft.boundingBox case final box?)

@@ -1,7 +1,7 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -339,10 +339,6 @@ class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
       await withImportProgress(context, (report) async {
         for (var index = 0; index < files.length; index++) {
           final pickedFile = files[index];
-          final path = pickedFile.path;
-          if (path == null) {
-            throw StateError(strings.fileReadError(pickedFile.name));
-          }
           final title = pickedFile.name.contains('.')
               ? pickedFile.name.substring(0, pickedFile.name.lastIndexOf('.'))
               : pickedFile.name;
@@ -358,19 +354,19 @@ class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
             await visuals.importTexFile(
               projectId: createdProjectId,
               documentId: documentId,
-              filePath: path,
+              filePath: pickedFile.path ??
+                  (throw StateError(strings.fileReadError(pickedFile.name))),
             );
           } else {
-            final file = File(path);
-            final size = await file.length();
-            if (size > VisualAssetRepository.maxInputBytes) {
+            final size = await pickedFile.length();
+            if (size != null && size > VisualAssetRepository.maxInputBytes) {
               throw FormatException(strings.namedFileTooLarge(pickedFile.name));
             }
             await visuals.importFile(
               projectId: createdProjectId,
               documentId: documentId,
               fileName: pickedFile.name,
-              bytes: await file.readAsBytes(),
+              bytes: await pickedFile.readAsBytes(),
               onProgress: (phase, current, total) => report(
                 ImportProgress(
                   localizeVisualImportPhase(strings, phase),
@@ -434,14 +430,9 @@ class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
     );
     if (result.isEmpty || !mounted) return;
     final file = result.single;
-    final path = file.path;
-    if (path == null) {
-      _showError(StateError(strings.selectedFileReadError));
-      return;
-    }
     Uint8List bytes;
     try {
-      bytes = await File(path).readAsBytes();
+      bytes = await file.readAsBytes();
     } catch (error) {
       if (mounted) _showError(error);
       return;
@@ -564,11 +555,18 @@ class _ProjectLibraryPageState extends ConsumerState<ProjectLibraryPage> {
         allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
       );
       if (result.isEmpty) return;
-      final selectedPath = result.first.path;
-      if (selectedPath == null) {
-        throw StateError(strings.selectedFileAccessError);
+      if (kIsWeb) {
+        await AppLogoStore.setFromBytes(
+          result.first.name,
+          await result.first.readAsBytes(),
+        );
+      } else {
+        final selectedPath = result.first.path;
+        if (selectedPath == null) {
+          throw StateError(strings.selectedFileAccessError);
+        }
+        await AppLogoStore.setFromFile(selectedPath);
       }
-      await AppLogoStore.setFromFile(selectedPath);
       if (mounted) {
         ScaffoldMessenger.of(
           context,

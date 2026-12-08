@@ -1075,7 +1075,7 @@
   "pdfTextChoiceHint": "The PDF contains selectable text. You can use it and run OCR on pages without text, or run OCR on every page. On mixed pages, embedded text may not include text from images.",
   "useOcr": "Use OCR",
   "usePdfText": "Use PDF text",
-  "ocrUnavailablePlatforms": "The files were imported, but OCR is available only on Windows and Android.",
+  "ocrUnavailablePlatforms": "The files were imported, but OCR is available only on Windows, Android, and web.",
   "extractingPageText": "Extracting page text",
   "ocrUnavailableForPage": "{file}: OCR is not available on this platform.",
   "@ocrUnavailableForPage": {
@@ -1893,7 +1893,13 @@
   "logoInvalidPreference": "The saved logo preference is invalid.",
   "localeNotInitialized": "Preferences have not been initialized.",
   "localeWriteFailed": "Could not save the preference.",
-  "visualOcrUnsupported": "OCR is available on Windows and Android.",
+  "visualOcrUnsupported": "OCR is available on Windows, Android, and web.",
+  "visualOcrLanguageUnsupported": "Web OCR does not support the source language: {language}.",
+  "@visualOcrLanguageUnsupported": {
+    "placeholders": {
+      "language": {"type": "String"}
+    }
+  },
   "operationImport": "import",
   "operationSplit": "split",
   "operationMerge": "merge",

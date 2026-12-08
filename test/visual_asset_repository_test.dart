@@ -7,6 +7,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 import 'package:kotoba/core/database/kotoba_database.dart';
+import 'package:kotoba/core/database/browser_media_store.dart';
 import 'package:kotoba/features/editor/data/segment_repository.dart';
 import 'package:kotoba/features/editor/data/document_repository.dart';
 import 'package:kotoba/features/projects/data/project_repository.dart';
@@ -86,6 +87,22 @@ void main() {
     );
     return Uint8List.fromList(image.encodePng(decoded));
   }
+
+  test('almacenamiento web conserva bytes y los borra con el proyecto', () async {
+    final bytes = png(0x123456);
+    final asset = (await visuals.importFile(
+      projectId: projectId,
+      documentId: documentId,
+      fileName: 'pagina.png',
+      bytes: bytes,
+    )).single;
+    final store = BrowserMediaStore(db);
+    await store.initialize();
+    await store.write(asset.id, bytes);
+    expect(await store.read(asset.id), bytes);
+    await projects.delete(projectId);
+    await expectLater(store.read(asset.id), throwsStateError);
+  });
 
   Uint8List pdfWithPages(int pageCount, {bool withText = false}) {
     final content = withText

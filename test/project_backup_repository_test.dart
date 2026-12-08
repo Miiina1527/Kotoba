@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -36,6 +37,44 @@ void main() {
     await supportDirectory.delete(recursive: true);
     await restoredSupportDirectory.delete(recursive: true);
   });
+
+  test(
+    'respalda y restaura proyectos sin acceder a archivos visuales',
+    () async {
+      await ProjectRepository(sourceDb).create(
+        name: 'Proyecto sin imagenes',
+        sourceLanguage: 'en',
+        targetLanguage: 'es',
+      );
+      Future<Directory> unavailableDirectory() async =>
+          throw StateError('El sistema de archivos no esta disponible');
+      final bytes = await ProjectBackupRepository(
+        sourceDb,
+        supportDirectory: unavailableDirectory,
+      ).createBackup();
+      restoredDb = KotobaDatabase(NativeDatabase.memory());
+      restoredDbCreated = true;
+      final initial = Completer<void>();
+      final updated = Completer<void>();
+      final subscription = ProjectRepository(restoredDb).watchAll().listen((
+        projects,
+      ) {
+        if (projects.isEmpty && !initial.isCompleted) initial.complete();
+        if (projects.isNotEmpty && !updated.isCompleted) updated.complete();
+      });
+      await initial.future;
+      await ProjectBackupRepository(
+        restoredDb,
+        supportDirectory: unavailableDirectory,
+      ).restoreBackup(bytes);
+      await updated.future.timeout(const Duration(seconds: 5));
+      await subscription.cancel();
+      expect(
+        (await restoredDb.select(restoredDb.projects).getSingle()).name,
+        'Proyecto sin imagenes',
+      );
+    },
+  );
 
   test(
     'restaura tablas en una biblioteca vacia y no sobrescribe datos',
@@ -190,6 +229,7 @@ void main() {
         jsonDecode(utf8.decode(files['tables/media_assets.json']!)) as List;
     for (final row in assets) {
       (row as Map<String, dynamic>).remove('embedded_text');
+      row.remove('source_kind');
     }
     final oldAssets = Uint8List.fromList(utf8.encode(jsonEncode(assets)));
     files['tables/media_assets.json'] = oldAssets;
@@ -235,6 +275,87 @@ void main() {
     expect(restored.id, 'old-region');
     expect(restored.polygon, isNull);
     expect(restored.width, 0.5);
+    expect(
+      (await restoredDb.select(restoredDb.mediaAssets).getSingle()).sourceKind,
+      'unknown',
+    );
+  });
+
+  test('restaura respaldo v9 identificando PDF con texto incrustado', () async {
+    final projectId = await ProjectRepository(
+      sourceDb,
+    ).create(name: 'Proyecto v9', sourceLanguage: 'en', targetLanguage: 'es');
+    final document = await sourceDb.select(sourceDb.documents).getSingle();
+    const bytes = [1, 2, 3];
+    final mediaDirectory = Directory(
+      '${supportDirectory.path}${Platform.pathSeparator}kotoba_media',
+    )..createSync(recursive: true);
+    await File(
+      '${mediaDirectory.path}${Platform.pathSeparator}old.png',
+    ).writeAsBytes(bytes);
+    await sourceDb
+        .into(sourceDb.mediaAssets)
+        .insert(
+          MediaAssetsCompanion.insert(
+            id: 'pdf-page',
+            projectId: projectId,
+            documentId: Value(document.id),
+            originalName: 'page.png',
+            storageName: 'old.png',
+            sha256: sha256.convert(bytes).toString(),
+            mediaType: 'image/png',
+            pageIndex: 0,
+            width: 2,
+            height: 2,
+            createdAt: 1,
+            embeddedText: const Value('[]'),
+          ),
+        );
+    final current = await ProjectBackupRepository(
+      sourceDb,
+      supportDirectory: () async => supportDirectory,
+    ).createBackup();
+    final decoded = ZipDecoder().decodeBytes(current);
+    final files = {
+      for (final file in decoded.files)
+        file.name: Uint8List.fromList(file.content as List<int>),
+    };
+    final assets =
+        jsonDecode(utf8.decode(files['tables/media_assets.json']!)) as List;
+    for (final row in assets) {
+      (row as Map<String, dynamic>).remove('source_kind');
+    }
+    final oldAssets = Uint8List.fromList(utf8.encode(jsonEncode(assets)));
+    files['tables/media_assets.json'] = oldAssets;
+    final manifest =
+        jsonDecode(utf8.decode(files['manifest.json']!))
+            as Map<String, dynamic>;
+    manifest['schemaVersion'] = 9;
+    (manifest['files'] as Map<String, dynamic>)['tables/media_assets.json'] = {
+      'size': oldAssets.length,
+      'sha256': sha256.convert(oldAssets).toString(),
+    };
+    files['manifest.json'] = Uint8List.fromList(
+      utf8.encode(jsonEncode(manifest)),
+    );
+    final oldArchive = Archive();
+    for (final entry in files.entries) {
+      oldArchive.addFile(
+        ArchiveFile(entry.key, entry.value.length, entry.value),
+      );
+    }
+    await sourceDb.close();
+    sourceClosed = true;
+    restoredDb = KotobaDatabase(NativeDatabase.memory());
+    restoredDbCreated = true;
+    await ProjectBackupRepository(
+      restoredDb,
+      supportDirectory: () async => restoredSupportDirectory,
+    ).restoreBackup(Uint8List.fromList(ZipEncoder().encode(oldArchive)));
+    expect(
+      (await restoredDb.select(restoredDb.mediaAssets).getSingle()).sourceKind,
+      'pdf',
+    );
   });
 
   test('restaura respaldo v8 sin columna XLIFF', () async {

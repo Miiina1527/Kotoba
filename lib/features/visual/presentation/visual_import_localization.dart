@@ -2,10 +2,14 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/visual_asset_repository.dart';
 import '../data/visual_problem.dart';
 import '../data/visual_ocr_service.dart';
+import '../data/web_ocr_error.dart';
 import '../../editor/presentation/segment_error_localization.dart';
 
 String localizeVisualError(AppLocalizations strings, Object error) {
   if (error is VisualOcrUnsupportedError) return strings.visualOcrUnsupported;
+  if (error is WebOcrLanguageError) {
+    return strings.visualOcrLanguageUnsupported(error.language);
+  }
   if (error is VisualCleanupError) {
     return strings.visualCleanupError(
       localizeVisualError(strings, error.originalError),

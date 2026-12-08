@@ -51,9 +51,26 @@ Future<MagneticEdgeMap> loadMagneticEdgeMap(
   String path,
   int width,
   int height,
-) => compute(_createEdgeMap, (path: path, width: width, height: height));
+) async {
+  final file = File(path);
+  if (await file.length() > 50 * 1024 * 1024) {
+    throw VisualStateError(
+      VisualProblemKind.lassoFileLimit,
+      'La imagen supera el límite de 50 MB.',
+    );
+  }
+  return loadMagneticEdgeMapFromBytes(await file.readAsBytes(), width, height);
+}
 
-MagneticEdgeMap _createEdgeMap(({String path, int width, int height}) input) {
+Future<MagneticEdgeMap> loadMagneticEdgeMapFromBytes(
+  Uint8List bytes,
+  int width,
+  int height,
+) => compute(_createEdgeMap, (bytes: bytes, width: width, height: height));
+
+MagneticEdgeMap _createEdgeMap(
+  ({Uint8List bytes, int width, int height}) input,
+) {
   if (input.width < 2 ||
       input.height < 2 ||
       input.width * input.height > 12000000) {
@@ -62,14 +79,13 @@ MagneticEdgeMap _createEdgeMap(({String path, int width, int height}) input) {
       'El lazo admite imágenes de hasta 12 millones de píxeles.',
     );
   }
-  final file = File(input.path);
-  if (file.lengthSync() > 50 * 1024 * 1024) {
+  if (input.bytes.length > 50 * 1024 * 1024) {
     throw VisualStateError(
       VisualProblemKind.lassoFileLimit,
       'La imagen supera el límite de 50 MB.',
     );
   }
-  final bytes = file.readAsBytesSync();
+  final bytes = input.bytes;
   final decoder = image.findDecoderForData(bytes);
   final info = decoder?.startDecode(bytes);
   if (info == null) {

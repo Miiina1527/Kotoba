@@ -1560,7 +1560,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get ocrUnavailablePlatforms =>
-      'Los archivos se importaron, pero el OCR solo está disponible en Windows y Android.';
+      'Los archivos se importaron, pero el OCR solo está disponible en Windows, Android y web.';
 
   @override
   String get extractingPageText => 'Extrayendo texto de las páginas';
@@ -2768,7 +2768,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get visualOcrUnsupported =>
-      'El reconocimiento OCR está disponible en Windows y Android.';
+      'El reconocimiento OCR está disponible en Windows, Android y web.';
+
+  @override
+  String visualOcrLanguageUnsupported(String language) {
+    return 'El OCR web no admite el idioma de origen: $language.';
+  }
 
   @override
   String get operationImport => 'importación';

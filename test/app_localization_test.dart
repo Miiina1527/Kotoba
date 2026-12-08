@@ -33,6 +33,7 @@ import 'package:kotoba/features/resources/presentation/parallel_alignment_dialog
 import 'package:kotoba/features/resources/presentation/resource_manager_dialog.dart';
 import 'package:kotoba/features/visual/presentation/visual_ocr_review_dialog.dart';
 import 'package:kotoba/features/visual/data/visual_problem.dart';
+import 'package:kotoba/features/visual/data/web_ocr_error.dart';
 import 'package:kotoba/features/visual/presentation/visual_import_localization.dart';
 import 'package:kotoba/l10n/app_locale_store.dart';
 import 'package:kotoba/l10n/generated/app_localizations.dart';
@@ -51,6 +52,18 @@ class _MissingVisualBackup extends ProjectBackupRepository {
 }
 
 void main() {
+  test('localiza idiomas no disponibles para OCR web', () {
+    const error = WebOcrLanguageError('xx');
+    expect(
+      localizeVisualError(lookupAppLocalizations(const Locale('es')), error),
+      contains('no admite el idioma de origen: xx'),
+    );
+    expect(
+      localizeVisualError(lookupAppLocalizations(const Locale('en')), error),
+      contains('does not support the source language: xx'),
+    );
+  });
+
   test('localiza errores de proyecto y conserva ambos errores de limpieza', () {
     final strings = lookupAppLocalizations(const Locale('en'));
     expect(

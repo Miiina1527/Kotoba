@@ -2729,7 +2729,7 @@ abstract class AppLocalizations {
   /// No description provided for @ocrUnavailablePlatforms.
   ///
   /// In es, this message translates to:
-  /// **'Los archivos se importaron, pero el OCR solo está disponible en Windows y Android.'**
+  /// **'Los archivos se importaron, pero el OCR solo está disponible en Windows, Android y web.'**
   String get ocrUnavailablePlatforms;
 
   /// No description provided for @extractingPageText.
@@ -4619,8 +4619,14 @@ abstract class AppLocalizations {
   /// No description provided for @visualOcrUnsupported.
   ///
   /// In es, this message translates to:
-  /// **'El reconocimiento OCR está disponible en Windows y Android.'**
+  /// **'El reconocimiento OCR está disponible en Windows, Android y web.'**
   String get visualOcrUnsupported;
+
+  /// No description provided for @visualOcrLanguageUnsupported.
+  ///
+  /// In es, this message translates to:
+  /// **'El OCR web no admite el idioma de origen: {language}.'**
+  String visualOcrLanguageUnsupported(String language);
 
   /// No description provided for @operationImport.
   ///
