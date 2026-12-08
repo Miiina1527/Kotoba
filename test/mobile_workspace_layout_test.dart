@@ -92,6 +92,45 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  testWidgets('barra de tablet respeta el área segura', (tester) async {
+    tester.view.physicalSize = const Size(834, 1112);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    final database = KotobaDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final id = await ProjectRepository(database).create(
+      name: 'Tablet',
+      sourceLanguage: 'en',
+      targetLanguage: 'es',
+    );
+    final document = await database.select(database.documents).getSingle();
+    await SegmentRepository(database).addSegments(document.id, ['Texto']);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(database)],
+        child: MaterialApp(
+          locale: const Locale('es'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ProjectWorkspacePage(projectId: id),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final navigation = tester.getRect(find.byType(NavigationBar));
+    final visual = tester.getRect(find.byType(VisualContextDialog));
+    final editor = tester.getRect(find.byType(SegmentEditorCard));
+    expect(navigation.bottom, lessThanOrEqualTo(1112 - 24));
+    expect(visual.bottom, lessThanOrEqualTo(navigation.top));
+    expect(editor.bottom, lessThanOrEqualTo(navigation.top));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
   for (final size in [const Size(390, 820), const Size(820, 390)]) {
     testWidgets('phone editor actions remain accessible at $size', (
       tester,
