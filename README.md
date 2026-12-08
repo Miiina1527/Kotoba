@@ -34,6 +34,8 @@ El modelo chino incluido es simplificado y la calidad del reconocimiento de
 texto vertical puede variar.
 
 Para activar la publicación, selecciona **GitHub Actions** en Settings → Pages.
+En el entorno `github-pages`, permite la rama `main` y las etiquetas `v*` para
+que los despliegues iniciados por una versión no queden bloqueados.
 Al crear una etiqueta de versión `v*` que coincida con `pubspec.yaml`, el flujo
 ejecuta pruebas focalizadas de almacenamiento y funciones visuales y despliega la
 web sin reemplazar la política de privacidad. La suite completa aún contiene
