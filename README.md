@@ -87,6 +87,14 @@ los releases de Windows no están firmados mediante SignPath.
 Consulta la [política de privacidad](https://miiina1527.github.io/Kotoba/),
 incluidas las condiciones de los servicios de terceros.
 
+## Compilación Android
+
+Para generar el bundle de Play, configura la clave de subida local y ejecuta
+`flutter build appbundle --release`. No uses `--no-pub`: Flutter necesita
+regenerar el registro de plugins para release. Incrementa el número después de
+`+` en `pubspec.yaml` antes de cada subida y prueba el arranque en un dispositivo
+o emulador antes de publicarla. No compartas ni subas la clave o sus contraseñas.
+
 ## Funcionalidades
 
 - **Biblioteca y editor:** proyectos y documentos locales, segmentos bilingües,
@@ -125,6 +133,9 @@ para persistencia local.
 Los borradores se conservan por separado de las versiones confirmadas. La
 persistencia de segmentos utiliza autoguardado, y las confirmaciones mantienen
 el historial y actualizan las contribuciones de memoria de traducción.
+En Android y iOS, la traducción se edita en pantalla completa en teléfonos
+y en tabletas horizontales. El editor permite consultar sugerencias y, en
+XLIFF, insertar etiquetas; al cerrarlo guarda el borrador.
 
 ## Alcance y limitaciones
 
@@ -138,7 +149,8 @@ el historial y actualizan las contribuciones de memoria de traducción.
   disponible en Linux ni macOS.
 - La exportación visual genera páginas rasterizadas: no conserva texto
   seleccionable, enlaces ni capas. La estimación del fondo puede cubrir dibujos
-  o dejar restos de texto original.
+  o dejar restos de texto original. Si una traducción no cabe en su región,
+  se conserva el original y se avisa antes de guardar el PDF.
 - La restauración solo se admite sobre una biblioteca vacía. El cierre abrupto
   durante operaciones pendientes y la interoperabilidad con archivos CAT reales
   requieren más validación.

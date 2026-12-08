@@ -13,7 +13,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.example.kotoba"
+    namespace = "com.miiina1527.kotoba"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -69,6 +69,18 @@ tasks.configureEach {
             }
             check(rootProject.file(keystoreProperties.getProperty("storeFile")).isFile) {
                 "No existe el archivo storeFile indicado en android/key.properties."
+            }
+            val registrant = file("src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java")
+            check(registrant.isFile) {
+                "Falta el registro de plugins de Flutter. Compila con flutter build appbundle --release sin --no-pub."
+            }
+            val registrantSource = registrant.readText()
+            check(
+                registrantSource.contains("com.github.dart_lang.jni.JniPlugin") &&
+                    registrantSource.contains("com.github.dart_lang.jni_flutter.JniFlutterPlugin") &&
+                    !registrantSource.contains("dev.flutter.plugins.integration_test.IntegrationTestPlugin")
+            ) {
+                "El registro de plugins no es válido para release. Compila con flutter build appbundle --release sin --no-pub."
             }
         }
     }

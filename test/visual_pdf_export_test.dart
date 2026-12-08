@@ -24,6 +24,139 @@ void main() {
     await pdfrxFlutterInitialize();
   });
 
+  testWidgets('regiones PDF estrechas se exportan y previsualizan', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final db = KotobaDatabase(NativeDatabase.memory());
+    final directory = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('kotoba-pdf-region-'),
+    ))!;
+    addTearDown(() async {
+      await db.close();
+      await directory.delete(recursive: true);
+    });
+    final project = await ProjectRepository(
+      db,
+    ).create(name: 'PDF', sourceLanguage: 'en', targetLanguage: 'es');
+    final document = (await db.select(db.documents).getSingle()).id;
+    final repository = VisualAssetRepository(
+      db,
+      supportDirectory: () async => directory,
+    );
+    final original = image.Image(width: 1000, height: 1000);
+    image.fill(original, color: image.ColorRgb8(255, 255, 255));
+    final asset = (await tester.runAsync(
+      () => repository.importFile(
+        projectId: project,
+        documentId: document,
+        fileName: 'page.png',
+        bytes: Uint8List.fromList(image.encodePng(original)),
+      ),
+    ))!.single;
+    await SegmentRepository(db).importSegments(document, const [
+      SegmentImportRow(source: 'Hello world', translation: 'Hola mundo'),
+    ], provenance: 'test');
+    final segment = (await db.select(db.segments).getSingle());
+    final region = await repository.createRegion(
+      assetId: asset.id,
+      left: 0.1,
+      top: 0.1,
+      width: 0.2,
+      height: 0.02,
+      name: 'PDF 1',
+    );
+    await repository.setSegmentsForRegion(region, [segment.id]);
+    final result = (await tester.runAsync(
+      () => buildVisualPdf(
+        repository: repository,
+        assets: [asset],
+        direction: TextDirection.ltr,
+        strings: AppLocalizationsEn(),
+        report: (_) {},
+      ),
+    ))!;
+    expect(result.regions, 1);
+    expect(result.overflows, 0);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          visualAssetRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: VisualContextDialog(
+              projectId: project,
+              documentId: document,
+              segments: [segment],
+              embedded: true,
+              compactControls: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Visual options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Overlay translations'));
+    await tester.pumpAndSettle();
+    final overlay = find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          widget.painter?.runtimeType.toString() == '_TranslationPainter',
+    );
+    for (
+      var attempt = 0;
+      attempt < 30 && overlay.evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    expect(overlay, findsOneWidget);
+    await SegmentRepository(
+      db,
+    ).updateDraft(segment.id, List.filled(100, 'translation').join(' '));
+    await tester.tap(find.byTooltip('Visual options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Export visual PDF'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Prepare PDF'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    for (var attempt = 0; attempt < 50; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump(const Duration(milliseconds: 30));
+      if (find.text('Review export').evaluate().isNotEmpty) break;
+    }
+    expect(
+      find.text(AppLocalizationsEn().visualPdfOverflow(1)),
+      findsOneWidget,
+    );
+    expect(
+      find.text(AppLocalizationsEn().visualPdfNoTranslations),
+      findsNothing,
+    );
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
   testWidgets('documento usa coordenadas seguras y conserva áreas omitidas', (
     tester,
   ) async {

@@ -236,9 +236,7 @@ jobs:
       - name: Test localized OCR errors
         run: flutter test test/app_localization_test.dart --plain-name "localiza idiomas no disponibles para OCR web"
       - name: Test mobile workspace
-        run: >-
-          flutter test test/mobile_workspace_layout_test.dart
-          --name "vista vertical muestra contexto y editor juntos|teclado horizontal deja más espacio al editor|barra de tablet respeta el área segura"
+        run: flutter test test/mobile_workspace_layout_test.dart
       - name: Prepare local OCR assets
         run: bash tool/prepare_web_ocr.sh
       - run: flutter build web --release --base-href /Kotoba/app/

@@ -195,6 +195,9 @@ bool isLegacyOcrGuideName(String? name) =>
 
 bool isLegacyOcrGuide(VisualRegion region) => isLegacyOcrGuideName(region.name);
 
+bool _isAutomaticPdfRegion(VisualRegion region) =>
+    RegExp(r'^PDF\s+\d+$').hasMatch(region.name?.trim() ?? '');
+
 List<Offset>? _regionPolygon(VisualRegion region) {
   if (region.polygon == null) return null;
   final decoded = jsonDecode(region.polygon!);
@@ -481,6 +484,7 @@ buildVisualPdf({
             ),
             textDirection: direction,
             polygon: _regionPolygon(region),
+            document: _isAutomaticPdfRegion(region),
           );
           if (!painter.fits(size)) {
             overflows++;
@@ -972,9 +976,9 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                       result.overflows,
                       result.unplaced,
                     )
-                  : result.regions == 0
-                  ? strings.visualPdfNoTranslations
-                  : strings.visualPdfOverflow(result.overflows),
+                  : result.overflows > 0
+                  ? strings.visualPdfOverflow(result.overflows)
+                  : strings.visualPdfNoTranslations,
             ),
             actions: [
               TextButton(
@@ -1456,70 +1460,97 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
             return Column(
               children: [
                 if (compact)
-                  Row(
-                    children: [
-                      Expanded(child: pageSelector),
-                      _layoutSelector(),
-                      IconButton(
-                        tooltip: strings.addFiles,
-                        onPressed: _busy ? null : _import,
-                        icon: const Icon(Icons.add_photo_alternate_outlined),
-                      ),
-                      if (current != null)
-                        IconButton(
-                          tooltip: _showRegions
-                              ? strings.viewPage
-                              : strings.balloonsAndSegments,
-                          isSelected: _showRegions,
-                          onPressed: () =>
-                              setState(() => _showRegions = !_showRegions),
-                          icon: Icon(
-                            _showRegions
-                                ? Icons.image_outlined
-                                : Icons.forum_outlined,
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final narrow = constraints.maxWidth < 360;
+                      return Row(
+                        children: [
+                          Expanded(child: pageSelector),
+                          _layoutSelector(),
+                          if (!narrow)
+                            IconButton(
+                              tooltip: strings.addFiles,
+                              onPressed: _busy ? null : _import,
+                              icon: const Icon(
+                                Icons.add_photo_alternate_outlined,
+                              ),
+                            ),
+                          if (!narrow && current != null)
+                            IconButton(
+                              tooltip: _showRegions
+                                  ? strings.viewPage
+                                  : strings.balloonsAndSegments,
+                              isSelected: _showRegions,
+                              onPressed: () =>
+                                  setState(() => _showRegions = !_showRegions),
+                              icon: Icon(
+                                _showRegions
+                                    ? Icons.image_outlined
+                                    : Icons.forum_outlined,
+                              ),
+                            ),
+                          PopupMenuButton<String>(
+                            tooltip: strings.visualOptions,
+                            onSelected: (action) {
+                              if (action == 'ocr') _retryExtraction();
+                              if (action == 'import') _import();
+                              if (action == 'regions') {
+                                setState(() => _showRegions = !_showRegions);
+                              }
+                              if (action == 'export') _exportVisualPdf();
+                              if (action == 'delete' && current != null) {
+                                _deleteAsset(current);
+                              }
+                              if (action == 'overlay') {
+                                setState(
+                                  () => _showTranslation = !_showTranslation,
+                                );
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              if (narrow)
+                                PopupMenuItem(
+                                  value: 'import',
+                                  enabled: !_busy,
+                                  child: Text(strings.addFiles),
+                                ),
+                              if (narrow && current != null)
+                                PopupMenuItem(
+                                  value: 'regions',
+                                  child: Text(
+                                    _showRegions
+                                        ? strings.viewPage
+                                        : strings.balloonsAndSegments,
+                                  ),
+                                ),
+                              if (current != null && widget.segments.isEmpty)
+                                PopupMenuItem(
+                                  value: 'ocr',
+                                  child: Text(strings.extractText),
+                                ),
+                              if (current != null)
+                                PopupMenuItem(
+                                  value: 'export',
+                                  child: Text(strings.exportVisualPdf),
+                                ),
+                              PopupMenuItem(
+                                value: 'overlay',
+                                child: Text(
+                                  _showTranslation
+                                      ? strings.hideLinkedTranslations
+                                      : strings.showLinkedTranslations,
+                                ),
+                              ),
+                              if (current != null)
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text(strings.deletePage),
+                                ),
+                            ],
                           ),
-                        ),
-                      PopupMenuButton<String>(
-                        tooltip: strings.visualOptions,
-                        onSelected: (action) {
-                          if (action == 'ocr') _retryExtraction();
-                          if (action == 'export') _exportVisualPdf();
-                          if (action == 'delete' && current != null) {
-                            _deleteAsset(current);
-                          }
-                          if (action == 'overlay') {
-                            setState(
-                              () => _showTranslation = !_showTranslation,
-                            );
-                          }
-                        },
-                        itemBuilder: (_) => [
-                          if (current != null && widget.segments.isEmpty)
-                            PopupMenuItem(
-                              value: 'ocr',
-                              child: Text(strings.extractText),
-                            ),
-                          if (current != null)
-                            PopupMenuItem(
-                              value: 'export',
-                              child: Text(strings.exportVisualPdf),
-                            ),
-                          PopupMenuItem(
-                            value: 'overlay',
-                            child: Text(
-                              _showTranslation
-                                  ? strings.hideLinkedTranslations
-                                  : strings.showLinkedTranslations,
-                            ),
-                          ),
-                          if (current != null)
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: Text(strings.deletePage),
-                            ),
                         ],
-                      ),
-                    ],
+                      );
+                    },
                   )
                 else ...[
                   Wrap(
@@ -2170,17 +2201,19 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                                                                   ) !=
                                                                   null
                                                               ? CustomPaint(
-                                                                  painter: _RegionPainter(
-                                                                    _regionPolygon(
-                                                                      region,
-                                                                    )!,
-                                                                    _regionId ==
-                                                                            region.id
-                                                                        ? Colors
-                                                                              .orange
-                                                                        : Colors
-                                                                              .lightBlue,
-                                                                  ),
+                                                                  painter:
+                                                                      _showTranslation &&
+                                                                          !_drawMode
+                                                                      ? null
+                                                                      : _RegionPainter(
+                                                                          _regionPolygon(
+                                                                            region,
+                                                                          )!,
+                                                                          _regionId ==
+                                                                                  region.id
+                                                                              ? Colors.orange
+                                                                              : Colors.lightBlue,
+                                                                        ),
                                                                   child:
                                                                       _showTranslation &&
                                                                           _layoutMode.value ==
@@ -2194,8 +2227,12 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                                                               : DecoratedBox(
                                                                   decoration: BoxDecoration(
                                                                     color:
-                                                                        _regionId ==
-                                                                            region.id
+                                                                        _showTranslation &&
+                                                                            !_drawMode
+                                                                        ? Colors
+                                                                              .transparent
+                                                                        : _regionId ==
+                                                                              region.id
                                                                         ? Colors.orange.withValues(
                                                                             alpha:
                                                                                 0.20,
@@ -2206,8 +2243,11 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
                                                                           ),
                                                                     border: Border.all(
                                                                       color:
-                                                                          _regionId ==
-                                                                              region.id
+                                                                          _showTranslation &&
+                                                                              !_drawMode
+                                                                          ? Colors.transparent
+                                                                          : _regionId ==
+                                                                                region.id
                                                                           ? Colors.orange
                                                                           : Colors.lightBlue,
                                                                       width: 2,
@@ -2323,21 +2363,27 @@ class _VisualContextDialogState extends ConsumerState<VisualContextDialog> {
               }
               final colors = colorSnapshot.data;
               if (colors == null) return const SizedBox.shrink();
-              return LayoutBuilder(
-                builder: (context, limits) {
-                  final painter = _TranslationPainter(
-                    text: text,
-                    sourceText: sourceText,
-                    background: colors.background,
-                    sourceInk: colors.foreground,
-                    textDirection: Directionality.of(context),
-                    polygon: _regionPolygon(region),
-                  );
-                  if (!painter.fits(Size(limits.maxWidth, limits.maxHeight))) {
-                    return const SizedBox.shrink();
-                  }
-                  return CustomPaint(painter: painter);
-                },
+              final size = Size(
+                region.width * asset.width,
+                region.height * asset.height,
+              );
+              final painter = _TranslationPainter(
+                text: text,
+                sourceText: sourceText,
+                background: colors.background,
+                sourceInk: colors.foreground,
+                textDirection: Directionality.of(context),
+                polygon: _regionPolygon(region),
+                document: _isAutomaticPdfRegion(region),
+              );
+              if (!painter.fits(size)) return const SizedBox.shrink();
+              return FittedBox(
+                fit: BoxFit.fill,
+                child: SizedBox(
+                  width: size.width,
+                  height: size.height,
+                  child: CustomPaint(painter: painter),
+                ),
               );
             },
           );

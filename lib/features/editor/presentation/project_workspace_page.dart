@@ -48,6 +48,9 @@ class ProjectWorkspacePage extends ConsumerStatefulWidget {
 class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
   String? _selectedDocumentId;
   String? _focusedSegmentId;
+  String? _modalSegmentId;
+  Size? _modalWorkspaceSize;
+  Size? _modalScreenSize;
   final Set<String> _selectedSegmentIds = {};
   final Map<String, String> _pendingDrafts = {};
   final Map<String, Future<bool> Function()> _segmentFlushers = {};
@@ -631,13 +634,23 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
           );
         }
         final size = MediaQuery.sizeOf(context);
+        final mobilePlatform =
+            Theme.of(context).platform == TargetPlatform.android ||
+            Theme.of(context).platform == TargetPlatform.iOS;
+        final compactLandscape =
+            mobilePlatform &&
+            size.shortestSide < 600 &&
+            size.width > size.height;
         final keyboardLandscape =
+            _modalSegmentId == null &&
             MediaQuery.viewInsetsOf(context).bottom > 0 &&
             size.width > size.height;
         return Scaffold(
+          resizeToAvoidBottomInset: _modalSegmentId == null,
           appBar: keyboardLandscape
               ? null
               : AppBar(
+                  toolbarHeight: compactLandscape ? 40 : kToolbarHeight,
                   leading: IconButton(
                     tooltip: strings.backToLibrary,
                     onPressed: () => context.go('/'),
@@ -686,7 +699,32 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                     const SizedBox(width: 8),
                   ],
                 ),
-          body: _workspace(project),
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              if (_modalSegmentId == null) {
+                _modalWorkspaceSize = constraints.biggest;
+                _modalScreenSize = MediaQuery.sizeOf(context);
+              }
+              final workspaceSize = _modalWorkspaceSize ?? constraints.biggest;
+              return OverflowBox(
+                alignment: Alignment.topLeft,
+                minWidth: workspaceSize.width,
+                maxWidth: workspaceSize.width,
+                minHeight: workspaceSize.height,
+                maxHeight: workspaceSize.height,
+                child: SizedBox(
+                  width: workspaceSize.width,
+                  height: workspaceSize.height,
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      size: _modalScreenSize ?? MediaQuery.sizeOf(context),
+                    ),
+                    child: _workspace(project),
+                  ),
+                ),
+              );
+            },
+          ),
         );
       },
     );
@@ -694,9 +732,15 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
 
   Widget _workspace(Project project) {
     final strings = AppLocalizations.of(context)!;
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final keyboardVisible =
+        _modalSegmentId == null && MediaQuery.viewInsetsOf(context).bottom > 0;
     final size = MediaQuery.sizeOf(context);
     final keyboardLandscape = keyboardVisible && size.width > size.height;
+    final mobilePlatform =
+        Theme.of(context).platform == TargetPlatform.android ||
+        Theme.of(context).platform == TargetPlatform.iOS;
+    final compactLandscape =
+        mobilePlatform && size.shortestSide < 600 && size.width > size.height;
     final documentsAsync = ref.watch(documentsProvider(widget.projectId));
     return documentsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -725,7 +769,9 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
         final pageFilter = _pageFiltersByDocument[chosen] ?? 'all';
         return LayoutBuilder(
           builder: (context, constraints) {
-            final desktop = constraints.maxWidth >= 1120;
+            final desktop =
+                constraints.maxWidth >= 1120 &&
+                !(mobilePlatform && keyboardLandscape);
             if (desktop) {
               final leftWidth = _leftPanelWidth
                   .clamp(180.0, math.min(320.0, constraints.maxWidth - 856))
@@ -871,7 +917,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                   SafeArea(
                     top: false,
                     child: NavigationBar(
-                      height: 68,
+                      height: compactLandscape ? 48 : 68,
                       labelBehavior:
                           NavigationDestinationLabelBehavior.onlyShowSelected,
                       selectedIndex: _smallPaneIndex,
@@ -918,7 +964,12 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
   ) => LayoutBuilder(
     builder: (context, constraints) {
       final horizontal =
-          constraints.maxWidth >= 760 &&
+          (constraints.maxWidth >= 760 ||
+              ((Theme.of(context).platform == TargetPlatform.android ||
+                      Theme.of(context).platform == TargetPlatform.iOS) &&
+                  MediaQuery.sizeOf(context).width >
+                      MediaQuery.sizeOf(context).height &&
+                  constraints.maxWidth >= 560)) &&
           constraints.maxWidth > constraints.maxHeight;
       final visual = VisualContextDialog(
         key: ValueKey('split-visual-$documentId'),
@@ -1693,6 +1744,12 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
     bool compactToolbar = false,
   }) {
     final strings = AppLocalizations.of(context)!;
+    final size = MediaQuery.sizeOf(context);
+    final platform = Theme.of(context).platform;
+    final editInDialog =
+        (platform == TargetPlatform.android ||
+            platform == TargetPlatform.iOS) &&
+        (size.shortestSide < 600 || size.width > size.height);
     final segmentsAsync = ref.watch(segmentsProvider(documentId));
     final operationAsync = ref.watch(lastSegmentOperationProvider(documentId));
     return segmentsAsync.when(
@@ -1711,6 +1768,7 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
             .length;
         final query = _segmentSearch.toLowerCase().trim();
         final visible = segments.where((segment) {
+          if (segment.id == _modalSegmentId) return true;
           final matchesStatus = _statusFilter == 'ignored'
               ? !segment.isActive
               : segment.isActive &&
@@ -2087,6 +2145,16 @@ class _ProjectWorkspacePageState extends ConsumerState<ProjectWorkspacePage> {
                                   document.taggedXliff == null &&
                                   segment.id == _focusedSegmentId,
                               taggedXliff: document.taggedXliff != null,
+                              editInDialog: editInDialog,
+                              onModalEditingChanged: (editing) {
+                                if (mounted) {
+                                  setState(() {
+                                    _modalSegmentId = editing
+                                        ? segment.id
+                                        : null;
+                                  });
+                                }
+                              },
                               compact: _compactView,
                               autofocus:
                                   _focusedMode &&

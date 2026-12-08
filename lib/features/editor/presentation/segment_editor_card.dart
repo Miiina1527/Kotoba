@@ -38,6 +38,8 @@ class SegmentEditorCard extends ConsumerStatefulWidget {
     this.compact = false,
     this.autofocus = false,
     this.taggedXliff = false,
+    this.editInDialog = false,
+    this.onModalEditingChanged,
   });
 
   final Segment segment;
@@ -57,12 +59,15 @@ class SegmentEditorCard extends ConsumerStatefulWidget {
   final bool compact;
   final bool autofocus;
   final bool taggedXliff;
+  final bool editInDialog;
+  final ValueChanged<bool>? onModalEditingChanged;
 
   @override
   ConsumerState<SegmentEditorCard> createState() => _SegmentEditorCardState();
 }
 
-class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
+class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard>
+    with AutomaticKeepAliveClientMixin {
   late final TextEditingController _controller;
   late final FocusNode _focus;
   late final SegmentRepository _repo;
@@ -74,6 +79,7 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
   bool _actionBusy = false;
   bool _applyingExternal = false;
   bool _disposing = false;
+  bool _editingDialog = false;
   Future<
     (List<GlossaryEntry>, List<TranslationMemoryMatch>, Map<String, String>)
   >?
@@ -85,6 +91,9 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
   int _spellCheckGeneration = 0;
   SpellCheckConfiguration? _spellCheckConfiguration;
   Object? _spellCheckError;
+
+  @override
+  bool get wantKeepAlive => _editingDialog;
 
   SpellCheckConfiguration? _spellCheckFor(String? language) {
     final platform = Theme.of(context).platform;
@@ -232,12 +241,28 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
     _focus.requestFocus();
   }
 
+  List<String> get _sourceTags => RegExp(r'\[\[KOTOBA:\d+(?::end)?\]\]')
+      .allMatches(widget.segment.sourceText)
+      .map((match) => match.group(0)!)
+      .toList();
+
+  void _insertTag(String marker) {
+    final strings = AppLocalizations.of(context)!;
+    final selection = _controller.selection;
+    if (selection.isValid) {
+      final formatter = TagInputFormatter();
+      final next = _controller.value.replaced(selection, marker);
+      if (formatter.formatEditUpdate(_controller.value, next) != next) {
+        _message(strings.selectWholeTag);
+        return;
+      }
+    }
+    _applySuggestion(marker);
+  }
+
   Widget _tagTools() {
     final strings = AppLocalizations.of(context)!;
-    final markers = RegExp(r'\[\[KOTOBA:\d+(?::end)?\]\]')
-        .allMatches(widget.segment.sourceText)
-        .map((match) => match.group(0)!)
-        .toList();
+    final markers = _sourceTags;
     if (markers.isEmpty) return const SizedBox.shrink();
     return Wrap(
       spacing: 4,
@@ -248,22 +273,7 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
           ActionChip(
             label: Text(marker),
             onPressed: widget.segment.isActive
-                ? () {
-                    final selection = _controller.selection;
-                    if (selection.isValid) {
-                      final formatter = TagInputFormatter();
-                      final next = _controller.value.replaced(
-                        selection,
-                        marker,
-                      );
-                      if (formatter.formatEditUpdate(_controller.value, next) !=
-                          next) {
-                        _message(strings.selectWholeTag);
-                        return;
-                      }
-                    }
-                    _applySuggestion(marker);
-                  }
+                ? () => _insertTag(marker)
                 : null,
           ),
       ],
@@ -440,7 +450,11 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
     );
   }
 
-  Widget _suggestionPanel(ThemeData theme) {
+  Widget _suggestionPanel(
+    ThemeData theme, {
+    VoidCallback? onApplied,
+    StateSetter? refreshDialog,
+  }) {
     final strings = AppLocalizations.of(context)!;
     final future = _suggestions;
     if (future == null) return const SizedBox.shrink();
@@ -462,7 +476,11 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
           );
         }
         final (terms, matches, glossaryNames) = snapshot.data!;
-        if (terms.isEmpty && matches.isEmpty) return const SizedBox.shrink();
+        if (terms.isEmpty && matches.isEmpty) {
+          return refreshDialog == null
+              ? const SizedBox.shrink()
+              : Text(strings.noResults);
+        }
         final visibleTerms = _showAllSuggestions ? terms : terms.take(3);
         final visibleMatches = _showAllSuggestions ? matches : matches.take(3);
         final hasMore = terms.length > 3 || matches.length > 3;
@@ -500,7 +518,10 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         trailing: const Icon(Icons.add_circle_outline),
-                        onTap: () => _applySuggestion(term.preferredTarget),
+                        onTap: () {
+                          _applySuggestion(term.preferredTarget);
+                          onApplied?.call();
+                        },
                       ),
                   ],
                   if (matches.isNotEmpty) ...[
@@ -535,16 +556,22 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         trailing: const Icon(Icons.add_circle_outline),
-                        onTap: () => _applySuggestion(match.targetText),
+                        onTap: () {
+                          _applySuggestion(match.targetText);
+                          onApplied?.call();
+                        },
                       ),
                   ],
                   if (hasMore)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
-                        onPressed: () => setState(
-                          () => _showAllSuggestions = !_showAllSuggestions,
-                        ),
+                        onPressed: () {
+                          setState(() {
+                            _showAllSuggestions = !_showAllSuggestions;
+                          });
+                          refreshDialog?.call(() {});
+                        },
                         icon: Icon(
                           _showAllSuggestions
                               ? Icons.expand_less
@@ -787,6 +814,157 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  Future<void> _openTranslationEditor(
+    SpellCheckConfiguration? spellCheck,
+  ) async {
+    if (_editingDialog || !widget.segment.isActive) return;
+    widget.onFocused();
+    widget.onModalEditingChanged?.call(true);
+    setState(() => _editingDialog = true);
+    updateKeepAlive();
+    final strings = AppLocalizations.of(context)!;
+    var closing = false;
+    var allowPop = false;
+    var showSuggestions = false;
+    String? error;
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) {
+            Future<void> close() async {
+              if (closing) return;
+              setDialogState(() => closing = true);
+              final saved = await _flush();
+              if (!dialogContext.mounted) return;
+              if (!saved) {
+                setDialogState(() {
+                  closing = false;
+                  error = strings.saveError(
+                    localizeXliffError(strings, _saveError!),
+                  );
+                });
+                return;
+              }
+              setDialogState(() => allowPop = true);
+              await WidgetsBinding.instance.endOfFrame;
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+            }
+
+            return PopScope(
+              canPop: allowPop,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop) unawaited(close());
+              },
+              child: Dialog.fullscreen(
+                child: Scaffold(
+                  appBar: AppBar(
+                    title: Text(
+                      '${strings.translation} · #${widget.visibleNumber}',
+                    ),
+                    leading: IconButton(
+                      tooltip: strings.close,
+                      onPressed: closing ? null : close,
+                      icon: const Icon(Icons.close),
+                    ),
+                    actions: [
+                      if (widget.taggedXliff && _sourceTags.isNotEmpty)
+                        PopupMenuButton<String>(
+                          tooltip: strings.insertTag,
+                          onSelected: _insertTag,
+                          itemBuilder: (_) => [
+                            for (final tag in _sourceTags)
+                              PopupMenuItem(value: tag, child: Text(tag)),
+                          ],
+                          icon: const Icon(Icons.code),
+                        ),
+                      if (!widget.taggedXliff)
+                        IconButton(
+                          tooltip:
+                              '${strings.glossaryHeading} / ${strings.memoryHeading}',
+                          onPressed: () => setDialogState(
+                            () => showSuggestions = !showSuggestions,
+                          ),
+                          icon: Icon(
+                            showSuggestions
+                                ? Icons.edit_outlined
+                                : Icons.lightbulb_outline,
+                          ),
+                        ),
+                    ],
+                  ),
+                  body: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.segment.sourceText,
+                              maxLines: constraints.maxHeight < 180 ? 1 : 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 8),
+                            Expanded(
+                              child: showSuggestions
+                                  ? SingleChildScrollView(
+                                      child: _suggestionPanel(
+                                        Theme.of(context),
+                                        refreshDialog: setDialogState,
+                                        onApplied: () => setDialogState(
+                                          () => showSuggestions = false,
+                                        ),
+                                      ),
+                                    )
+                                  : TextField(
+                                      key: const ValueKey(
+                                        'modal-translation-field',
+                                      ),
+                                      controller: _controller,
+                                      focusNode: _focus,
+                                      autofocus: true,
+                                      expands: true,
+                                      maxLines: null,
+                                      inputFormatters: widget.taggedXliff
+                                          ? [TagInputFormatter()]
+                                          : null,
+                                      spellCheckConfiguration: spellCheck,
+                                      decoration: InputDecoration(
+                                        labelText: strings.translation,
+                                        alignLabelWithHint: true,
+                                        hintText: strings.writeTranslation,
+                                      ),
+                                    ),
+                            ),
+                            if (error != null)
+                              Text(
+                                error!,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _editingDialog = false);
+        updateKeepAlive();
+        widget.onModalEditingChanged?.call(false);
+      }
+    }
+  }
+
   Widget _compactCard(
     ThemeData theme,
     SegmentStatus status,
@@ -849,13 +1027,21 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
                           flex: 4,
                           child: TextField(
                             controller: _controller,
-                            focusNode: _focus,
-                            autofocus: widget.autofocus,
+                            focusNode: widget.editInDialog || _editingDialog
+                                ? null
+                                : _focus,
+                            autofocus: widget.autofocus && !widget.editInDialog,
                             inputFormatters: widget.taggedXliff
                                 ? [TagInputFormatter()]
                                 : null,
                             spellCheckConfiguration: spellCheck,
-                            readOnly: !widget.segment.isActive,
+                            readOnly:
+                                !widget.segment.isActive ||
+                                widget.editInDialog ||
+                                _editingDialog,
+                            onTap: widget.editInDialog
+                                ? () => _openTranslationEditor(spellCheck)
+                                : null,
                             minLines: 1,
                             maxLines: 2,
                             decoration: InputDecoration(
@@ -942,6 +1128,7 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = Theme.of(context);
     final status = SegmentStatus.parse(widget.segment.status);
     final language = ref
@@ -989,6 +1176,13 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
                   const SizedBox(width: 10),
                   StatusBadge(status: widget.segment.status),
                   const SizedBox(width: 12),
+                  if (widget.editInDialog && widget.segment.isActive)
+                    IconButton(
+                      key: ValueKey('edit-segment-${widget.segment.id}'),
+                      tooltip: strings.translation,
+                      onPressed: () => _openTranslationEditor(spellCheck),
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
                   _segmentActionsMenu(),
                 ],
               ),
@@ -1021,13 +1215,21 @@ class _SegmentEditorCardState extends ConsumerState<SegmentEditorCard> {
                   );
                   final target = TextField(
                     controller: _controller,
-                    focusNode: _focus,
-                    autofocus: widget.autofocus,
+                    focusNode: widget.editInDialog || _editingDialog
+                        ? null
+                        : _focus,
+                    autofocus: widget.autofocus && !widget.editInDialog,
                     inputFormatters: widget.taggedXliff
                         ? [TagInputFormatter()]
                         : null,
                     spellCheckConfiguration: spellCheck,
-                    readOnly: !widget.segment.isActive,
+                    readOnly:
+                        !widget.segment.isActive ||
+                        widget.editInDialog ||
+                        _editingDialog,
+                    onTap: widget.editInDialog
+                        ? () => _openTranslationEditor(spellCheck)
+                        : null,
                     minLines: 2,
                     maxLines: null,
                     decoration: InputDecoration(

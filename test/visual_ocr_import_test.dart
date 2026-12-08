@@ -12,6 +12,7 @@ import 'package:kotoba/core/providers/providers.dart';
 import 'package:kotoba/features/editor/data/document_repository.dart';
 import 'package:kotoba/features/editor/data/segment_repository.dart';
 import 'package:kotoba/features/editor/presentation/project_workspace_page.dart';
+import 'package:kotoba/features/editor/presentation/segment_editor_card.dart';
 import 'package:kotoba/features/projects/data/project_repository.dart';
 import 'package:kotoba/features/visual/data/visual_asset_repository.dart';
 import 'package:kotoba/features/visual/data/visual_ocr_service.dart';
@@ -644,6 +645,69 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     },
   );
+
+  testWidgets('teléfono horizontal muestra página y editor lado a lado', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final db = KotobaDatabase(NativeDatabase.memory());
+    final directory = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('kotoba-landscape-'),
+    ))!;
+    addTearDown(() async {
+      await db.close();
+      await directory.delete(recursive: true);
+    });
+    final project = await ProjectRepository(
+      db,
+    ).create(name: 'Horizontal', sourceLanguage: 'en', targetLanguage: 'es');
+    final document = (await db.select(db.documents).getSingle()).id;
+    await SegmentRepository(db).addSegments(document, ['Original']);
+    final repository = VisualAssetRepository(
+      db,
+      supportDirectory: () async => directory,
+    );
+    await tester.runAsync(
+      () => repository.importFile(
+        projectId: project,
+        documentId: document,
+        fileName: 'page.png',
+        bytes: Uint8List.fromList(
+          image.encodePng(image.Image(width: 400, height: 600)),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          visualAssetRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.android),
+          locale: const Locale('es'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ProjectWorkspacePage(projectId: project),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final visual = tester.getRect(find.byType(VisualContextDialog));
+    final editor = tester.getRect(find.byType(SegmentEditorCard));
+    expect(visual.right, lessThanOrEqualTo(editor.left));
+    final pageImage = find.byWidgetPredicate(
+      (widget) => widget is Image && widget.image is FileImage,
+    );
+    expect(pageImage, findsOneWidget);
+    expect(tester.getSize(pageImage).height, greaterThan(90));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
 
   testWidgets('OCR revisa y guarda solo en documentos sin segmentos', (
     tester,
