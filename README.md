@@ -45,6 +45,48 @@ Para publicar o repetir manualmente la versión actual sin crear otra release,
 ejecuta **Desktop release** desde Actions con una etiqueta existente de esa
 versión y activa `pages_only`. Esto publica el contenido actual de `main`.
 
+### Firma de Windows con SignPath
+
+El flujo de escritorio está preparado para firmar `kotoba.exe` antes de
+empaquetarlo en el ZIP, pero la firma está desactivada hasta configurar
+SignPath. Mientras tanto los releases de Windows siguen sin firmar.
+
+1. Solicita acceso en [SignPath Foundation](https://signpath.org/apply) y
+   configura un proyecto con GitHub.com como sistema de compilación confiable.
+   La aceptación depende de sus [condiciones](https://signpath.org/terms.html).
+2. En SignPath, crea una configuración de artefacto para el ZIP generado por
+   GitHub Actions que firme únicamente `kotoba.exe`, con las restricciones de
+   metadatos de producto y versión requeridas por SignPath. Usa una muestra
+   real para verificar el formato y acuerda la configuración con SignPath.
+   No se deben firmar DLL de terceros con el certificado de la Foundation.
+3. En **Settings > Secrets and variables > Actions** de este repositorio,
+   añade el secreto `SIGNPATH_API_TOKEN` y las variables
+   `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`,
+   `SIGNPATH_POLICY_SLUG` y `SIGNPATH_EXE_ARTIFACT_SLUG`, con los valores
+   correspondientes de SignPath. No compartas el token ni lo subas al repositorio.
+4. Solo cuando el proyecto esté aprobado y configurado, añade la variable
+   `SIGNPATH_ENABLED` con el valor `true`. El flujo esperará la aprobación
+   manual (hasta cinco horas) y comprobará la firma antes de crear el ZIP.
+   Si falta configuración o falla la firma, no se crea el release de escritorio.
+
+Antes de activar la integración, completa los demás requisitos que solicite
+SignPath. La firma de macOS y su notarización requieren configuración de Apple
+aparte; Linux, Android y la web no usan esta integración.
+
+## Code signing policy
+
+El acceso a la firma de código aún no está aprobado. Si se aprueba:
+Free code signing provided by [SignPath.io](https://about.signpath.io),
+certificate by [SignPath Foundation](https://signpath.org). Hasta entonces,
+los releases de Windows no están firmados mediante SignPath.
+
+- Autora y responsable de cambios: [Miiina1527](https://github.com/Miiina1527).
+- Revisora de contribuciones: [Miiina1527](https://github.com/Miiina1527).
+- Aprobadora de cada solicitud de firma: [Miiina1527](https://github.com/Miiina1527).
+
+Consulta la [política de privacidad](https://miiina1527.github.io/Kotoba/),
+incluidas las condiciones de los servicios de terceros.
+
 ## Funcionalidades
 
 - **Biblioteca y editor:** proyectos y documentos locales, segmentos bilingües,
