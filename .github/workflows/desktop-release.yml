@@ -135,8 +135,23 @@ jobs:
           if [[ "$TAG" == *-* ]]; then options+=(--prerelease); fi
           gh release create "$TAG" dist/* "${options[@]}"
 
-  pages:
+  pdf-tests:
     needs: version
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.pages_only && 'main' || format('refs/tags/{0}', inputs.tag || github.ref_name) }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter test test/visual_asset_repository_test.dart test/visual_pdf_export_test.dart
+
+  pages:
+    needs: [version, pdf-tests]
     runs-on: ubuntu-24.04
     concurrency:
       group: github-pages
@@ -164,12 +179,10 @@ jobs:
           flutter test
           test/cat_exchange_test.dart
           test/project_backup_repository_test.dart
-          test/visual_asset_repository_test.dart
           test/visual_ocr_import_test.dart
           test/visual_region_migration_test.dart
           test/visual_polygon_editor_test.dart
           test/magnetic_lasso_test.dart
-          test/visual_pdf_export_test.dart
       - name: Test localized OCR errors
         run: flutter test test/app_localization_test.dart --plain-name "localiza idiomas no disponibles para OCR web"
       - name: Test mobile workspace
