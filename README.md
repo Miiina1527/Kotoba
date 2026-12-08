@@ -87,9 +87,9 @@ el historial y actualizan las contribuciones de memoria de traducción.
 ## Alcance y limitaciones
 
 - Al importar texto u OCR de un PDF nuevo se crean regiones vinculadas a sus
-  segmentos. Los PDF importados antes de esta actualización sin texto
-  seleccionable no pueden identificarse automáticamente como PDF; sus regiones
-  deben crearse manualmente o hay que volver a importar el archivo.
+  segmentos. Para documentos anteriores que ya tienen segmentos, crea las
+  regiones manualmente o vuelve a importar el PDF en un documento vacío. Los
+  PDF antiguos sin texto seleccionable no pueden identificarse como PDF.
 - Las memorias TMX pueden importarse en UTF-8 o UTF-16 (con o sin BOM).
 
 - El OCR depende del sistema y de la legibilidad del contenido; no está
